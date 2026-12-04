@@ -1,0 +1,2624 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>DICONDESIGN — Product Design & Engineering Platform</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+  <style>
+    @import url('https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800&family=Noto+Sans+KR:wght@300;400;500;600;700;800&family=JetBrains+Mono:wght@400;500;600&display=swap');
+    body {
+      font-family: 'Inter', 'Noto Sans KR', sans-serif;
+      transition: background-color 0.25s ease, color 0.25s ease;
+    }
+    .mono { font-family: 'JetBrains Mono', monospace; }
+    .masonry-grid {
+      column-count: 1;
+      column-gap: 1.25rem;
+    }
+    @media (min-width: 640px) { .masonry-grid { column-count: 2; } }
+    @media (min-width: 1024px) { .masonry-grid { column-count: 3; } }
+    @media (min-width: 1280px) { .masonry-grid { column-count: 4; } }
+    @media (min-width: 1600px) { .masonry-grid { column-count: 5; } }
+    @media (min-width: 2000px) { .masonry-grid { column-count: 6; } }
+    .masonry-item {
+      break-inside: avoid;
+      margin-bottom: 1.25rem;
+    }
+    .no-scrollbar::-webkit-scrollbar { display: none; }
+    .no-scrollbar { -ms-overflow-style: none; scrollbar-width: none; }
+
+    ::-webkit-scrollbar { width: 6px; height: 6px; }
+    ::-webkit-scrollbar-track { background: transparent; }
+    ::-webkit-scrollbar-thumb { background: #94a3b8; border-radius: 3px; }
+  </style>
+</head>
+<body class="min-h-screen flex flex-col bg-white text-slate-900">
+
+  <!-- ==================== 상단 풀-와이드 네비게이션 ==================== -->
+  <header id="mainHeader" class="sticky top-0 z-40 w-full backdrop-blur-md border-b border-slate-200 bg-white/95 px-4 sm:px-8 py-3.5 transition-colors">
+    <div class="w-full flex flex-wrap items-center justify-between gap-3">
+      
+      <!-- 좌측 타이틀 & 로고 영역 (5회 연속 클릭 시 관리자 인증창 호출) -->
+      <div onclick="handleLogoClick()" class="flex items-center gap-3 cursor-pointer select-none group text-left min-w-0" title="DICONDESIGN">
+        <div id="logoBadge" class="w-9 h-9 rounded-lg bg-slate-900 text-white flex items-center justify-center font-extrabold text-sm tracking-tighter shadow-sm group-hover:bg-blue-600 transition shrink-0">
+          DC
+        </div>
+        <img id="customLogoImg" src="" alt="DICONDESIGN Logo" class="hidden h-9 max-w-[160px] object-contain shrink-0" />
+        <div class="min-w-0">
+          <div class="flex items-center gap-2">
+            <h1 id="brandTitle" class="text-lg font-extrabold tracking-tight text-slate-900 truncate">DICONDESIGN</h1>
+            <span id="connStatusBadge" class="hidden">LOCAL MODE</span>
+          </div>
+          <p id="brandSub" class="text-[11px] text-slate-500 truncate">양산 설계 검증 신제품 디자인 포트폴리오 & 프로젝트 아카이브</p>
+        </div>
+      </div>
+
+      <!-- 우측 컨트롤 영역 -->
+      <div class="flex items-center gap-2 shrink-0">
+        <!-- 관리자 인증 완료 시에만 노출되는 제어 바 -->
+        <div id="adminNavControls" class="hidden flex flex-wrap items-center gap-2">
+          <div class="bg-slate-100 dark:bg-slate-800 p-1 rounded-lg border border-slate-200 dark:border-slate-700 flex items-center">
+            <button id="btnTabShowcase" onclick="switchView('showcase')" class="px-3 py-1.5 rounded-md text-xs font-semibold transition bg-blue-600 text-white shadow-sm">
+              <span data-i18n="tabShowcase">쇼케이스</span> (<span id="publishedCountBadge">0</span>)
+            </button>
+            <button id="btnTabAdmin" onclick="switchView('admin')" class="px-3 py-1.5 rounded-md text-xs font-semibold transition text-slate-600 hover:text-slate-900">
+              <span data-i18n="tabAdmin">CMS 등록·관리</span>
+            </button>
+          </div>
+
+          <button type="button" onclick="openLeadsModal()" class="relative px-3 py-1.5 rounded-lg bg-blue-50 hover:bg-blue-100 border border-blue-200 text-blue-700 text-xs font-semibold transition flex items-center gap-1.5">
+            <span>✉️ <span data-i18n="inboxLabel">문의함</span></span>
+            <span id="leadBadge" class="px-1.5 py-0.2 rounded-full bg-blue-600 text-[10px] font-bold text-white">0</span>
+          </button>
+
+          <button type="button" onclick="openSupabaseConfigModal()" class="px-2.5 py-1.5 rounded-lg bg-slate-100 hover:bg-slate-200 border border-slate-300 text-slate-700 text-xs font-semibold transition">
+            ⚙ <span data-i18n="dbConfigLabel">DB 설정</span>
+          </button>
+
+          <button type="button" onclick="adminLogout()" class="px-2.5 py-1.5 rounded-lg bg-rose-50 hover:bg-rose-100 border border-rose-200 text-rose-600 text-xs font-semibold transition">
+            <span data-i18n="logoutLabel">로그아웃</span>
+          </button>
+        </div>
+
+        <!-- 한글 / 영어 선택 버튼 -->
+        <button type="button" id="btnLangToggle" onclick="toggleLanguage()" class="h-9 px-3 rounded-full border border-slate-200 bg-slate-50 hover:bg-slate-100 text-slate-800 text-xs font-bold shadow-xs transition flex items-center gap-1" title="한글 / English 전환">
+          <span>🌐</span>
+          <span id="langLabel">EN</span>
+        </button>
+
+        <!-- 낮 / 밤 단일 아이콘 전환 버튼 -->
+        <button type="button" id="btnThemeToggle" onclick="toggleTheme()" class="w-9 h-9 rounded-full border border-slate-200 bg-slate-50 hover:bg-slate-100 text-slate-800 text-sm font-bold shadow-xs transition flex items-center justify-center" title="낮 / 밤 테마 전환">
+          <span id="themeIcon">🌙</span>
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <!-- ==================== 1. 풀-와이드 쇼케이스 뷰 ==================== -->
+  <main id="viewShowcase" class="flex-1 w-full px-4 sm:px-8 py-6">
+    <!-- 상단 풀-와이드 필터 & 정렬 바 -->
+    <div id="heroBanner" class="w-full flex flex-col lg:flex-row lg:items-center justify-between gap-4 mb-6 bg-slate-50 border border-slate-200 rounded-2xl p-5 transition-colors">
+      <div class="shrink-0">
+        <div class="text-xs font-bold text-blue-600 uppercase tracking-wider mb-1">DICONDESIGN ARCHIVE</div>
+        <h2 id="heroHeading" class="text-xl font-bold text-slate-900">양산 설계 검증 완료 신제품 디자인 쇼케이스</h2>
+        <p id="heroDesc" class="text-xs text-slate-500 mt-1">명확한 수치와 엔지니어링 근거로 정리된 디자인 기술서 및 다각도·디테일 비주얼 아카이브입니다.</p>
+      </div>
+
+      <!-- 분류 한 줄 가로 슬라이드 + 정렬 선택(등록순/최신순) -->
+      <div class="w-full lg:w-auto min-w-0 flex flex-wrap sm:flex-nowrap items-center gap-2">
+        <div class="flex-1 min-w-0 flex items-center gap-1.5">
+          <button type="button" onclick="scrollCategoryBar(-180)" aria-label="왼쪽으로 분류 이동"
+            class="cat-arrow-btn w-7 h-7 rounded-full border border-slate-200 bg-white hover:bg-slate-100 text-slate-600 flex items-center justify-center text-xs font-bold shrink-0 shadow-2xs transition">
+            ‹
+          </button>
+
+          <div id="categoryScrollWrapper" class="flex-1 overflow-x-auto no-scrollbar scroll-smooth whitespace-nowrap py-0.5">
+            <div id="categoryFilterContainer" class="inline-flex items-center gap-1.5 flex-nowrap"></div>
+          </div>
+
+          <button type="button" onclick="scrollCategoryBar(180)" aria-label="오른쪽으로 분류 이동"
+            class="cat-arrow-btn w-7 h-7 rounded-full border border-slate-200 bg-white hover:bg-slate-100 text-slate-600 flex items-center justify-center text-xs font-bold shrink-0 shadow-2xs transition">
+            ›
+          </button>
+        </div>
+
+        <!-- 정렬 순서 선택기 (기본: 등록순) -->
+        <div class="flex items-center gap-1.5 shrink-0">
+          <select id="sortOrderSelect" onchange="changeSortOrder(this.value)" aria-label="정렬 순서 선택"
+            class="h-8 px-2.5 rounded-full border border-slate-200 bg-white text-slate-700 text-xs font-semibold focus:border-blue-500 focus:outline-none cursor-pointer">
+            <option value="oldest" data-i18n="sortOldest">등록순</option>
+            <option value="newest" data-i18n="sortNewest">최신순</option>
+          </select>
+
+          <button type="button" id="btnAddCatTop" onclick="promptAddCategory()" class="hidden px-3 py-1.5 rounded-full text-xs font-semibold bg-blue-600 text-white hover:bg-blue-700 transition shrink-0">
+            + <span data-i18n="addCategoryBtn">분류 추가</span>
+          </button>
+        </div>
+      </div>
+    </div>
+
+    <!-- 풀-와이드 메이슨리 그리드 -->
+    <div id="showcaseGrid" class="masonry-grid w-full"></div>
+  </main>
+
+  <!-- ==================== 2. 보안 관리자 CMS 등록 뷰 ==================== -->
+  <section id="viewAdmin" class="hidden flex-1 w-full px-4 sm:px-8 py-6">
+    <div class="w-full grid grid-cols-1 lg:grid-cols-12 gap-6">
+
+      <!-- 좌측 5컬럼: 시각 자료 업로드 & 브랜드 로고 & 실시간 미리보기 -->
+      <div class="lg:col-span-5 space-y-6">
+        <div class="admin-panel bg-slate-50 border border-slate-200 rounded-2xl p-5 space-y-4">
+          <div class="flex items-center justify-between">
+            <span class="text-xs font-bold text-blue-600 uppercase tracking-wider">시각 자료 업로드 (1:1 정사각형 트림 지원)</span>
+            <span class="text-[11px] text-slate-500">WebP 자동 경량화</span>
+          </div>
+
+          <!-- 대표 이미지 -->
+          <div>
+            <div class="text-[11px] font-semibold text-slate-700 admin-label mb-1.5">① 대표 이미지 (메인 스튜디오/렌더링 컷) *</div>
+            <div id="dropHero" onclick="document.getElementById('fileHero').click()" ondragover="handleDragOver(event)" ondrop="handleDrop(event, 'hero')"
+              class="admin-dropzone relative aspect-square max-w-xs mx-auto rounded-xl border-2 border-dashed border-slate-300 hover:border-blue-500 bg-white flex flex-col items-center justify-center p-4 text-center cursor-pointer overflow-hidden transition group">
+              <img id="previewHeroImg" class="hidden absolute inset-0 w-full h-full object-cover" />
+              <div id="placeholderHero" class="space-y-1.5">
+                <div class="w-9 h-9 mx-auto rounded-full bg-slate-100 flex items-center justify-center text-blue-600 group-hover:scale-110 transition">
+                  <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 16l4.586-4.586a2 2 0 012.828 0L16 16m-2-2l1.586-1.586a2 2 0 012.828 0L20 14m-6-6h.01M6 20h12a2 2 0 002-2V6a2 2 0 00-2-2H6a2 2 0 00-2 2v12a2 2 0 002 2z"></path></svg>
+                </div>
+                <p class="text-xs font-semibold text-slate-800 admin-label">고해상도 대표 컷 업로드 (1:1 트림)</p>
+                <p class="text-[10px] text-slate-400">상세 화면 좌측 50% 정사각형 프레임에 맞춰 자동 크롭</p>
+              </div>
+              <input type="file" id="fileHero" accept="image/*" onchange="handleFileSelect(event, 'hero')" class="hidden" />
+            </div>
+          </div>
+
+          <!-- 다각도 및 디테일 컷 -->
+          <div>
+            <div class="flex items-center justify-between mb-1.5">
+              <span class="text-[11px] font-semibold text-slate-700 admin-label">② 다각도 및 디테일 컷 (정·측·후·상하면 / 클로즈업 4~6장)</span>
+              <button type="button" onclick="clearDetailImages()" class="text-[10px] text-rose-500 hover:underline">전체 비우기</button>
+            </div>
+            <div onclick="document.getElementById('fileDetails').click()" ondragover="handleDragOver(event)" ondrop="handleDrop(event, 'details')"
+              class="admin-dropzone rounded-xl border-2 border-dashed border-slate-300 hover:border-indigo-500 bg-white p-3 text-center cursor-pointer transition">
+              <p class="text-xs font-semibold text-indigo-600">+ 다각도·디테일 이미지 일괄 선택 (최대 6장)</p>
+              <p class="text-[10px] text-slate-400 mt-0.5">버튼, 재질감, 연결부 클로즈업 및 4면도 이미지 추가</p>
+              <input type="file" id="fileDetails" accept="image/*" multiple onchange="handleFileSelect(event, 'details')" class="hidden" />
+            </div>
+            <div id="detailThumbGrid" class="grid grid-cols-3 gap-2 mt-2.5"></div>
+          </div>
+        </div>
+
+        <!-- 상단 타이틀 브랜드 로고(PNG/SVG) 업로드 & 관리 패널 -->
+        <div class="admin-panel bg-slate-50 border border-slate-200 rounded-2xl p-5 space-y-3">
+          <div class="flex items-center justify-between border-b border-slate-200 pb-2.5">
+            <div>
+              <span class="text-xs font-bold text-blue-600 uppercase tracking-wider">상단 타이틀 로고 이미지 (PNG / SVG) 설정</span>
+              <p class="text-[11px] text-slate-500 mt-0.5">기본 [DC] 심볼 대신 투명 배경 PNG 로고를 등록할 수 있습니다.</p>
+            </div>
+          </div>
+
+          <div class="flex items-center gap-4">
+            <div class="w-16 h-16 rounded-xl bg-white border border-slate-300 flex items-center justify-center p-2 shrink-0 overflow-hidden">
+              <img id="adminLogoPreview" class="hidden max-w-full max-h-full object-contain" />
+              <span id="adminLogoFallbackText" class="text-xs font-extrabold text-slate-800">DC</span>
+            </div>
+            <div class="flex-1 space-y-2">
+              <div class="flex flex-wrap items-center gap-2">
+                <label class="px-3 py-1.5 rounded-lg bg-blue-600 hover:bg-blue-700 text-white text-xs font-bold cursor-pointer transition shadow-xs">
+                  🖼 로고 이미지(PNG) 업로드
+                  <input type="file" accept="image/png,image/svg+xml,image/webp,image/jpeg" onchange="handleBrandLogoUpload(event)" class="hidden" />
+                </label>
+                <button type="button" onclick="resetBrandLogo()" class="px-3 py-1.5 rounded-lg bg-white hover:bg-slate-100 border border-slate-300 text-slate-700 text-xs font-semibold transition">
+                  기본 DC 심볼로 복원
+                </button>
+              </div>
+              <p class="text-[10px] text-slate-400">권장 규격: 높이 72px 이상 투명 배경 PNG 파일 (클라우드 DB 연결 시 자동 동기화)</p>
+            </div>
+          </div>
+        </div>
+
+        <!-- 실시간 카드 미리보기 -->
+        <div class="admin-panel bg-slate-50 border border-slate-200 rounded-2xl p-5">
+          <div class="flex items-center justify-between mb-3">
+            <span class="text-xs font-bold text-emerald-600 uppercase tracking-wider">LIVE CARD PREVIEW</span>
+            <span class="text-[11px] text-slate-500">쇼케이스 카드 미리보기</span>
+          </div>
+          <div id="liveCardPreview" class="rounded-xl overflow-hidden shadow-sm"></div>
+        </div>
+      </div>
+
+      <!-- 우측 7컬럼: 무오류 하이브리드 파서 + 프로젝트 등록·편집 폼 + 푸터 편집 폼 -->
+      <div class="lg:col-span-7 space-y-6">
+        <div class="admin-panel bg-slate-50 border border-slate-200 rounded-2xl p-5">
+          <div class="flex flex-wrap items-center justify-between gap-2 mb-3">
+            <div>
+              <span class="text-xs font-bold text-blue-600 uppercase tracking-wider">제미나이 평가 스펙(JSON / 일반 텍스트) 스마트 자동 입력</span>
+              <p class="text-[11px] text-slate-500 mt-0.5">JSON 파일, 깨진 JSON 조각, 일반 텍스트(.txt, .md) 어떤 형식을 넣어도 자동 분리하여 채워줍니다.</p>
+            </div>
+            <div class="flex items-center gap-1.5">
+              <label class="px-2.5 py-1 rounded-lg bg-white hover:bg-slate-100 text-[11px] text-blue-600 border border-slate-300 font-semibold cursor-pointer transition">
+                📂 .json / .txt 파일 열기
+                <input type="file" accept=".json,.txt,.md,application/json,text/plain" onchange="loadJsonFileToBox(event)" class="hidden" />
+              </label>
+              <button type="button" onclick="fillSampleJson()" class="px-2.5 py-1 rounded-lg bg-white hover:bg-slate-100 text-[11px] text-amber-700 border border-slate-300 font-semibold transition">
+                샘플 채우기
+              </button>
+            </div>
+          </div>
+
+          <textarea id="rawJsonInput" rows="5" placeholder='여기에 JSON 데이터 또는 일반 텍스트(1. 상품 개요, 2. 기획 배경, 3. 디자인 콘셉트, 4. 사용성, 5. 친환경성 등)를 붙여넣으세요...'
+            class="admin-input w-full rounded-xl bg-white border border-slate-300 focus:border-blue-500 focus:outline-none p-3 text-xs mono text-slate-800 placeholder-slate-400"></textarea>
+
+          <div class="mt-3 flex flex-wrap items-center justify-between gap-2">
+            <span id="parseResultHint" class="text-[11px] text-slate-500">지원 형식: 완전한 JSON, 중괄호가 잘린 JSON 일부, 번호/제목이 있는 일반 텍스트</span>
+            <button type="button" onclick="parseAndPopulateForm()" class="px-4 py-2 rounded-lg bg-blue-600 hover:bg-blue-700 text-white text-xs font-bold shadow-sm transition">
+              ⚡ 자동 파싱 및 아래 폼 채우기
+            </button>
+          </div>
+        </div>
+
+        <!-- 프로젝트 기술서 입력 폼 -->
+        <div class="admin-panel bg-slate-50 border border-slate-200 rounded-2xl p-5 space-y-4">
+          <div class="flex flex-wrap items-center justify-between gap-2 border-b border-slate-200 pb-3">
+            <div class="flex items-center gap-2">
+              <span id="formModeTitle" class="text-xs font-bold text-slate-800 admin-label uppercase tracking-wider">프로젝트 상세 정보 및 기술서 등록 (한글 / 영문 지원)</span>
+              <span id="editingModeBadge" class="hidden text-[10px] font-bold px-2 py-0.5 rounded bg-blue-600 text-white">편집 모드</span>
+            </div>
+            <div class="flex items-center gap-2">
+              <span id="editingProjectId" class="text-xs mono font-semibold text-blue-600">NEW-ID</span>
+              <button type="button" id="btnCancelEdit" onclick="resetAdminForm()" class="hidden px-2 py-0.5 rounded bg-slate-200 hover:bg-slate-300 text-slate-700 text-[10px] font-bold transition">
+                + 새 제품 등록으로 전환
+              </button>
+            </div>
+          </div>
+
+          <div class="grid grid-cols-1 md:grid-cols-12 gap-3">
+            <div class="md:col-span-6">
+              <label class="block text-[11px] font-semibold text-slate-600 admin-label mb-1">제품명 (국문 Product Title) *</label>
+              <input type="text" id="fTitle" oninput="updateLivePreview()" placeholder="예: SPAZIO AERO-PUMP PRO (스마트 전동 에어펌프)" class="admin-input w-full rounded-lg bg-white border border-slate-300 px-3 py-2 text-xs text-slate-900 focus:border-blue-500 focus:outline-none" />
+            </div>
+            <div class="md:col-span-6">
+              <label class="block text-[11px] font-semibold text-slate-600 admin-label mb-1">영문 제품명 (English Title - 선택)</label>
+              <input type="text" id="fTitleEn" oninput="updateLivePreview()" placeholder="e.g., SPAZIO AERO-PUMP PRO (Smart Electric Air Pump)" class="admin-input w-full rounded-lg bg-white border border-slate-300 px-3 py-2 text-xs text-slate-900 focus:border-blue-500 focus:outline-none" />
+            </div>
+          </div>
+
+          <!-- 분류 / 디자인 개발비용 -->
+          <div class="grid grid-cols-1 md:grid-cols-2 gap-3">
+            <div>
+              <label class="block text-[11px] font-semibold text-slate-600 admin-label mb-1">분류 (Category)</label>
+              <div class="flex gap-1.5">
+                <select id="fCategory" onchange="updateLivePreview()" class="admin-input flex-1 rounded-lg bg-white border border-slate-300 px-2.5 py-2 text-xs text-slate-900 focus:border-blue-500 focus:outline-none"></select>
+                <button type="button" onclick="promptAddCategory()" class="px-2.5 py-2 rounded-lg bg-blue-600 hover:bg-blue-700 text-white text-xs font-bold shrink-0">
+                  + 추가
+                </button>
+              </div>
+            </div>
+            <div>
+              <label class="block text-[11px] font-semibold text-slate-600 admin-label mb-1">디자인 개발비용</label>
+              <input type="text" id="fDevCost" oninput="updateLivePreview()" placeholder="예: 1,800만 원 / $15,000" class="admin-input w-full rounded-lg bg-white border border-slate-300 px-3 py-2 text-xs text-slate-900 focus:border-blue-500 focus:outline-none" />
+            </div>
+          </div>
+
+          <!-- Client / Client 사이트 주소 -->
+          <div class="grid grid-cols-1 md:grid-cols-2 gap-3">
+            <div>
+              <label class="block text-[11px] font-semibold text-slate-600 admin-label mb-1">Client (클라이언트명)</label>
+              <input type="text" id="fClient" oninput="updateLivePreview()" placeholder="예: (주)스파지오코리아" class="admin-input w-full rounded-lg bg-white border border-slate-300 px-3 py-2 text-xs text-slate-900 focus:border-blue-500 focus:outline-none" />
+            </div>
+            <div>
+              <label class="block text-[11px] font-semibold text-blue-600 mb-1">Client 사이트 주소 (URL - 선택)</label>
+              <input type="url" id="fClientUrl" oninput="updateLivePreview()" placeholder="https://www.client-site.com" class="admin-input w-full rounded-lg bg-white border border-slate-300 px-3 py-2 text-xs mono text-slate-900 focus:border-blue-500 focus:outline-none" />
+            </div>
+          </div>
+
+          <!-- 5대 항목 국문 입력 -->
+          <div>
+            <label class="block text-[11px] font-bold text-blue-600 mb-1">1. 상품 개요 (요약) *</label>
+            <textarea id="fSummary" rows="2" oninput="updateLivePreview()" placeholder="제품의 핵심 기능, 타깃 사용자, 주요 특징을 2~3줄로 압축한 설명" class="admin-input w-full rounded-lg bg-white border border-slate-300 px-3 py-2 text-xs text-slate-900 focus:border-blue-500 focus:outline-none"></textarea>
+          </div>
+
+          <div>
+            <label class="block text-[11px] font-bold text-indigo-600 mb-1">2. 기획 배경 및 개발 목적</label>
+            <textarea id="fBackground" rows="2" oninput="updateLivePreview()" placeholder="기존 시장 제품의 문제점, 사용자 페인 포인트(Pain Point), 디자인을 통해 해결하고자 한 과제" class="admin-input w-full rounded-lg bg-white border border-slate-300 px-3 py-2 text-xs text-slate-900 focus:border-blue-500 focus:outline-none"></textarea>
+          </div>
+
+          <div>
+            <label class="block text-[11px] font-bold text-purple-600 mb-1">3. 디자인 콘셉트 및 차별성 (Form · Color · Material · Finish & 구조 혁신)</label>
+            <textarea id="fConceptCmf" rows="2" oninput="updateLivePreview()" placeholder="Form, Color, Material, Finish 등 심미적 요소와 구조적·기능적 혁신 포인트" class="admin-input w-full rounded-lg bg-white border border-slate-300 px-3 py-2 text-xs text-slate-900 focus:border-blue-500 focus:outline-none"></textarea>
+          </div>
+
+          <div>
+            <label class="block text-[11px] font-bold text-emerald-600 mb-1">4. 사용성 및 인간공학적 배려 (UI/UX · 조작 편의성 · 안전성)</label>
+            <textarea id="fErgonomics" rows="2" oninput="updateLivePreview()" placeholder="사용자 인터페이스(UI/UX), 조작 편의성, 안전성 확보 방안" class="admin-input w-full rounded-lg bg-white border border-slate-300 px-3 py-2 text-xs text-slate-900 focus:border-blue-500 focus:outline-none"></textarea>
+          </div>
+
+          <div>
+            <label class="block text-[11px] font-bold text-amber-600 mb-1">5. 친환경성 및 지속가능성 (모듈화 · 재활용 소재 · 에너지 효율)</label>
+            <textarea id="fSustainability" rows="2" oninput="updateLivePreview()" placeholder="모듈화 설계, 재활용 소재 적용이나 에너지 효율 등 지속가능성 요소" class="admin-input w-full rounded-lg bg-white border border-slate-300 px-3 py-2 text-xs text-slate-900 focus:border-blue-500 focus:outline-none"></textarea>
+          </div>
+
+          <!-- 영문 상세 설명 접이식 옵션 -->
+          <details class="border border-slate-300/80 rounded-xl p-3">
+            <summary class="text-xs font-bold text-blue-600 cursor-pointer select-none">🌐 영문 상세 스펙 별도 입력 (EN 모드 전환 시 노출 · 선택사항)</summary>
+            <div class="mt-3 space-y-2.5">
+              <textarea id="fSummaryEn" rows="2" placeholder="1. Product Overview (English Summary)" class="admin-input w-full rounded-lg bg-white border border-slate-300 px-3 py-2 text-xs text-slate-900"></textarea>
+              <textarea id="fBackgroundEn" rows="2" placeholder="2. Background & Development Purpose (Pain Points & Solutions)" class="admin-input w-full rounded-lg bg-white border border-slate-300 px-3 py-2 text-xs text-slate-900"></textarea>
+              <textarea id="fConceptCmfEn" rows="2" placeholder="3. Design Concept & Differentiation (Form, Color, Material, Finish)" class="admin-input w-full rounded-lg bg-white border border-slate-300 px-3 py-2 text-xs text-slate-900"></textarea>
+              <textarea id="fErgonomicsEn" rows="2" placeholder="4. Usability & Ergonomics (UI/UX, Convenience, Safety)" class="admin-input w-full rounded-lg bg-white border border-slate-300 px-3 py-2 text-xs text-slate-900"></textarea>
+              <textarea id="fSustainabilityEn" rows="2" placeholder="5. Eco-Friendliness & Sustainability (Modular Design, Recycled Materials)" class="admin-input w-full rounded-lg bg-white border border-slate-300 px-3 py-2 text-xs text-slate-900"></textarea>
+            </div>
+          </details>
+
+          <div class="pt-3 border-t border-slate-200 flex flex-wrap items-center justify-between gap-3">
+            <button type="button" onclick="resetAdminForm()" class="px-3.5 py-2.5 rounded-xl bg-white hover:bg-slate-100 border border-slate-300 text-xs font-semibold text-slate-700 transition">
+              초기화
+            </button>
+            <div class="flex flex-wrap items-center gap-2.5">
+              <button type="button" id="btnPublishVault" onclick="publishProject(true)" class="px-4 py-2.5 rounded-xl bg-amber-50 hover:bg-amber-100 text-amber-800 border border-amber-300 text-xs font-bold transition">
+                🔒 비공개(Vault) 저장
+              </button>
+              <button type="button" id="btnPublishPublic" onclick="publishProject(false)" class="px-5 py-2.5 rounded-xl bg-blue-600 hover:bg-blue-700 text-white text-xs font-bold shadow-sm transition">
+                🚀 쇼케이스 공개 발행
+              </button>
+            </div>
+          </div>
+        </div>
+
+        <!-- 푸터(회사 연락처·사업자정보·Copyright) 관리자 편집 패널 -->
+        <div class="admin-panel bg-slate-50 border border-slate-200 rounded-2xl p-5 space-y-4">
+          <div class="flex items-center justify-between border-b border-slate-200 pb-3">
+            <div>
+              <span class="text-xs font-bold text-blue-600 uppercase tracking-wider">하단 푸터(FOOTER) 회사 정보 및 COPYRIGHT 편집</span>
+              <p class="text-[11px] text-slate-500 mt-0.5">수정 후 저장하면 화면 맨 아래 푸터에 즉시 반영됩니다.</p>
+            </div>
+            <button type="button" onclick="saveFooterSettings()" class="px-3.5 py-2 rounded-lg bg-slate-900 hover:bg-blue-600 text-white text-xs font-bold transition">
+              💾 푸터 저장하기
+            </button>
+          </div>
+
+          <div class="grid grid-cols-1 md:grid-cols-2 gap-3">
+            <div>
+              <label class="block text-[11px] font-semibold text-slate-600 admin-label mb-1">PHONE (연락처)</label>
+              <input type="text" id="ftPhone" class="admin-input w-full rounded-lg bg-white border border-slate-300 px-3 py-2 text-xs text-slate-900" />
+            </div>
+            <div>
+              <label class="block text-[11px] font-semibold text-slate-600 admin-label mb-1">EMAIL (이메일)</label>
+              <input type="text" id="ftEmail" class="admin-input w-full rounded-lg bg-white border border-slate-300 px-3 py-2 text-xs text-slate-900" />
+            </div>
+          </div>
+
+          <div class="grid grid-cols-1 md:grid-cols-2 gap-3">
+            <div>
+              <label class="block text-[11px] font-semibold text-slate-600 admin-label mb-1">LOCATION (주소)</label>
+              <input type="text" id="ftLocation" class="admin-input w-full rounded-lg bg-white border border-slate-300 px-3 py-2 text-xs text-slate-900" />
+            </div>
+            <div>
+              <label class="block text-[11px] font-semibold text-slate-600 admin-label mb-1">대표 / 연혁 표기</label>
+              <input type="text" id="ftCeo" class="admin-input w-full rounded-lg bg-white border border-slate-300 px-3 py-2 text-xs text-slate-900" />
+            </div>
+          </div>
+
+          <div class="grid grid-cols-1 md:grid-cols-2 gap-3">
+            <div>
+              <label class="block text-[11px] font-semibold text-slate-600 admin-label mb-1">사업자등록번호</label>
+              <input type="text" id="ftBizNo" class="admin-input w-full rounded-lg bg-white border border-slate-300 px-3 py-2 text-xs mono text-slate-900" />
+            </div>
+            <div>
+              <label class="block text-[11px] font-semibold text-slate-600 admin-label mb-1">Copyright 문구</label>
+              <input type="text" id="ftCopyright" class="admin-input w-full rounded-lg bg-white border border-slate-300 px-3 py-2 text-xs text-slate-900" />
+            </div>
+          </div>
+        </div>
+
+        <!-- 발행된 프로젝트 및 분류 관리 리스트 -->
+        <div class="admin-panel bg-slate-50 border border-slate-200 rounded-2xl p-5 space-y-4">
+          <div>
+            <h3 class="text-xs font-bold text-slate-700 admin-label uppercase tracking-wider mb-2">사용자 추가 분류 관리</h3>
+            <div id="customCategoryChips" class="flex flex-wrap gap-1.5"></div>
+          </div>
+          <div class="border-t border-slate-200 pt-3">
+            <div class="flex flex-wrap items-center justify-between gap-2 mb-3">
+              <h3 class="text-xs font-bold text-slate-700 admin-label uppercase tracking-wider">등록된 프로젝트 관리</h3>
+              <div class="flex items-center gap-1.5">
+                <span class="text-[11px] text-slate-500">정렬:</span>
+                <select id="adminSortOrderSelect" onchange="changeSortOrder(this.value)"
+                  class="admin-input rounded-lg bg-white border border-slate-300 px-2 py-1 text-[11px] font-semibold text-slate-700">
+                  <option value="oldest">등록순 (먼저 올린 순)</option>
+                  <option value="newest">최신순 (나중에 올린 순)</option>
+                </select>
+              </div>
+            </div>
+            <div id="adminProjectList" class="space-y-2 max-h-72 overflow-y-auto pr-1"></div>
+          </div>
+        </div>
+      </div>
+
+    </div>
+  </section>
+
+  <!-- ==================== 3. 하단 풀-와이드 푸터 (Footer) ==================== -->
+  <footer id="mainFooter" class="w-full border-t border-slate-200 bg-slate-50 text-slate-700 mt-12 transition-colors">
+    <div class="w-full px-4 sm:px-8 py-10">
+      <div class="max-w-6xl mx-auto grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-6 text-center">
+        <div>
+          <div class="text-[11px] font-bold tracking-widest text-blue-600 uppercase mb-1.5">PHONE</div>
+          <div id="dispFtPhone" class="text-sm font-semibold">010-3705-6774</div>
+        </div>
+        <div>
+          <div class="text-[11px] font-bold tracking-widest text-blue-600 uppercase mb-1.5">EMAIL</div>
+          <div id="dispFtEmail" class="text-sm font-semibold">diconn@daum.net</div>
+        </div>
+        <div>
+          <div class="text-[11px] font-bold tracking-widest text-blue-600 uppercase mb-1.5">LOCATION</div>
+          <div id="dispFtLocation" class="text-sm font-semibold leading-snug">서울 마포구 큰우물로 76 고려빌딩 403호</div>
+        </div>
+        <div>
+          <div class="text-[11px] font-bold tracking-widest text-blue-600 uppercase mb-1.5" data-i18n="footerCeoTitle">대표</div>
+          <div id="dispFtCeo" class="text-sm font-semibold">박동욱 · Since 2006</div>
+        </div>
+      </div>
+
+      <div id="footerBottomBar" class="max-w-6xl mx-auto mt-8 pt-6 border-t border-slate-200 flex flex-col sm:flex-row items-center justify-between gap-2 text-xs text-slate-500">
+        <div>
+          <span class="font-semibold text-slate-700" id="footerBrand">DICONDESIGN</span>
+          <span class="mx-2">|</span>
+          <span data-i18n="bizNoLabel">사업자등록번호</span>: <span id="dispFtBizNo" class="mono font-medium">214-10-24691</span>
+        </div>
+        <div id="dispFtCopyright">© 2006–2026 DICONDESIGN. All Rights Reserved.</div>
+      </div>
+    </div>
+  </footer>
+
+  <!-- ==================== 4. 원페이지 기획서 상세 모달 ==================== -->
+  <div id="detailModal" class="hidden fixed inset-0 z-50 bg-slate-900/75 backdrop-blur-sm flex items-center justify-center p-2 sm:p-6 overflow-y-auto">
+    
+    <!-- 좌측 이전 제품 전환 플로팅 화살표 -->
+    <button type="button" onclick="navigateProject(-1)" title="이전 제품 보기 (←)"
+      class="hidden lg:flex fixed left-4 xl:left-8 top-1/2 -translate-y-1/2 z-50 w-12 h-12 rounded-full bg-white/95 hover:bg-blue-600 text-slate-900 hover:text-white shadow-xl border border-slate-200 items-center justify-center text-xl font-bold transition">
+      ‹
+    </button>
+
+    <!-- 우측 다음 제품 전환 플로팅 화살표 -->
+    <button type="button" onclick="navigateProject(1)" title="다음 제품 보기 (→)"
+      class="hidden lg:flex fixed right-4 xl:right-8 top-1/2 -translate-y-1/2 z-50 w-12 h-12 rounded-full bg-white/95 hover:bg-blue-600 text-slate-900 hover:text-white shadow-xl border border-slate-200 items-center justify-center text-xl font-bold transition">
+      ›
+    </button>
+
+    <div id="detailModalCard" class="bg-white border border-slate-200 rounded-2xl max-w-7xl w-full overflow-hidden shadow-2xl my-auto">
+      <div id="detailModalHeader" class="flex flex-wrap items-center justify-between gap-2 px-5 py-3.5 border-b border-slate-200 bg-slate-50">
+        <div class="flex items-center gap-2">
+          <span id="mId" class="text-xs mono font-bold text-blue-600">PRD-2026-01</span>
+          <span id="mCategory" class="text-[11px] px-2.5 py-0.5 rounded-full bg-white border border-slate-200 text-slate-700 font-semibold">카테고리</span>
+          <span class="hidden sm:inline-block text-[11px] px-2 py-0.5 rounded bg-blue-50 text-blue-700 border border-blue-200 font-semibold">DICONDESIGN SPEC</span>
+        </div>
+
+        <div class="flex items-center gap-2">
+          <button type="button" onclick="navigateProject(-1)" class="px-3 py-1 rounded-lg bg-white hover:bg-blue-600 text-slate-700 hover:text-white border border-slate-300 text-xs font-bold transition flex items-center gap-1">
+            <span>‹</span>
+            <span data-i18n="prevProduct">이전 제품</span>
+          </button>
+          <span id="mProjectPosition" class="text-[11px] mono font-semibold text-slate-500 px-1">1 / 1</span>
+          <button type="button" onclick="navigateProject(1)" class="px-3 py-1 rounded-lg bg-white hover:bg-blue-600 text-slate-700 hover:text-white border border-slate-300 text-xs font-bold transition flex items-center gap-1">
+            <span data-i18n="nextProduct">다음 제품</span>
+            <span>›</span>
+          </button>
+          <button type="button" onclick="closeDetailModal()" class="ml-2 text-slate-400 hover:text-slate-900 p-1 text-base font-bold">✕</button>
+        </div>
+      </div>
+
+      <!-- 좌우 50:50 분할 -->
+      <div id="modalSwipeArea" class="grid grid-cols-1 md:grid-cols-2">
+        <!-- 좌측 50%: 정사각형 트림 갤러리 -->
+        <div id="detailModalLeft" class="bg-slate-50 p-5 sm:p-6 flex flex-col justify-between border-b md:border-b-0 md:border-r border-slate-200 space-y-3">
+          <div>
+            <div class="flex items-center justify-between text-[10px] text-slate-500 mb-2">
+              <span class="font-bold text-blue-600" data-i18n="galleryTitle">VISUAL GALLERY (1:1 SQUARE TRIM)</span>
+              <span id="mImgCounter" class="font-semibold">1 / 1</span>
+            </div>
+            <div class="relative w-full aspect-square rounded-xl overflow-hidden bg-slate-100 border border-slate-200 shadow-inner">
+              <img id="mMainImg" class="w-full h-full object-cover" />
+            </div>
+          </div>
+
+          <div id="mThumbGallery" class="grid grid-cols-4 sm:grid-cols-6 gap-2"></div>
+        </div>
+
+        <!-- 우측 50%: 5대 평가 항목 & 문의하기 -->
+        <div id="detailModalRight" class="p-5 sm:p-6 space-y-4 max-h-[82vh] overflow-y-auto bg-white">
+          <div>
+            <h2 id="mTitle" class="text-xl font-extrabold text-slate-900 leading-snug">제품명</h2>
+          </div>
+
+          <!-- Client (사이트 주소 링크 포함) / 디자인 개발비용 -->
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+            <div class="modal-metric-box bg-slate-50 border border-slate-200 rounded-xl p-3">
+              <div class="text-[11px] font-semibold text-slate-500" data-i18n="clientLabel">Client</div>
+              <div id="mClient" class="text-sm font-bold text-slate-900 mt-0.5">-</div>
+              <a id="mClientLink" href="#" target="_blank" rel="noopener noreferrer" class="hidden inline-flex items-center gap-1 text-[11px] text-blue-600 hover:underline font-medium mt-1 break-all">
+                <span>🔗</span>
+                <span id="mClientLinkText">https://</span>
+              </a>
+            </div>
+            <div class="modal-metric-box bg-slate-50 border border-slate-200 rounded-xl p-3">
+              <div class="text-[11px] font-semibold text-slate-500" data-i18n="devCostLabel">디자인 개발비용</div>
+              <div id="mDevCost" class="text-sm font-bold text-blue-600 mt-0.5">-</div>
+            </div>
+          </div>
+
+          <!-- 5대 평가 항목 블록 -->
+          <div class="space-y-2.5 text-xs">
+            <div class="modal-spec-box bg-slate-50 border border-blue-200 rounded-xl p-3.5">
+              <div class="text-[11px] font-bold text-blue-600 mb-1" data-i18n="spec1Title">1. 상품 개요 (요약)</div>
+              <div id="mSummary" class="modal-spec-text text-slate-700 leading-relaxed whitespace-pre-line"></div>
+            </div>
+
+            <div class="modal-spec-box bg-slate-50 border border-slate-200 rounded-xl p-3.5">
+              <div class="text-[11px] font-bold text-indigo-600 mb-1" data-i18n="spec2Title">2. 기획 배경 및 개발 목적 (Pain Point & 해결 과제)</div>
+              <div id="mBackground" class="modal-spec-text text-slate-700 leading-relaxed whitespace-pre-line"></div>
+            </div>
+
+            <div class="modal-spec-box bg-slate-50 border border-slate-200 rounded-xl p-3.5">
+              <div class="text-[11px] font-bold text-purple-600 mb-1" data-i18n="spec3Title">3. 디자인 콘셉트 및 차별성 (Form · Color · Material · Finish & 구조 혁신)</div>
+              <div id="mConceptCmf" class="modal-spec-text text-slate-700 leading-relaxed whitespace-pre-line"></div>
+            </div>
+
+            <div class="modal-spec-box bg-slate-50 border border-slate-200 rounded-xl p-3.5">
+              <div class="text-[11px] font-bold text-emerald-600 mb-1" data-i18n="spec4Title">4. 사용성 및 인간공학적 배려 (UI/UX · 조작 편의성 · 안전성)</div>
+              <div id="mErgonomics" class="modal-spec-text text-slate-700 leading-relaxed whitespace-pre-line"></div>
+            </div>
+
+            <div class="modal-spec-box bg-amber-50/70 border border-amber-200 rounded-xl p-3.5">
+              <div class="text-[11px] font-bold text-amber-600 mb-1" data-i18n="spec5Title">5. 친환경성 및 지속가능성 (모듈화 · 재활용 소재 · 에너지 효율)</div>
+              <div id="mSustainability" class="modal-spec-text text-slate-700 leading-relaxed whitespace-pre-line"></div>
+            </div>
+          </div>
+
+          <!-- 단일 [문의하기] 버튼 & dicondesign@naver.com 문의 입력 페이지 -->
+          <div class="pt-3 border-t border-slate-200 space-y-3">
+            <button type="button" onclick="toggleInquiryBox()" class="w-full py-3 px-4 rounded-xl bg-blue-600 hover:bg-blue-700 text-white text-xs font-bold shadow-sm transition flex items-center justify-center gap-2">
+              <span>✉️</span>
+              <span data-i18n="inquireBtn">문의하기</span>
+            </button>
+
+            <div id="inquiryFormBox" class="hidden modal-spec-box bg-slate-50 border border-blue-200 rounded-2xl p-4 space-y-3">
+              <div class="flex items-center justify-between border-b border-slate-200 pb-2">
+                <div>
+                  <div class="text-xs font-bold text-slate-900 modal-spec-text" data-i18n="inqFormHeading">Client 프로젝트 및 디자인 개발 문의</div>
+                  <div class="text-[10px] text-slate-500">To: <span class="font-semibold text-blue-600">dicondesign@naver.com</span></div>
+                </div>
+                <button type="button" onclick="toggleInquiryBox()" class="text-xs text-slate-400 hover:text-slate-700" data-i18n="closeBtn">닫기 ✕</button>
+              </div>
+
+              <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                <div>
+                  <label class="block text-[10px] font-semibold text-slate-500 mb-1" data-i18n="inqCompanyLabel">회사명 / 소속 (Client) *</label>
+                  <input type="text" id="inqCompany" placeholder="Company Name" class="admin-input w-full rounded-lg bg-white border border-slate-300 px-3 py-2 text-xs text-slate-900 focus:border-blue-500 focus:outline-none" />
+                </div>
+                <div>
+                  <label class="block text-[10px] font-semibold text-slate-500 mb-1" data-i18n="inqNameLabel">담당자 성함 / 직책 *</label>
+                  <input type="text" id="inqName" placeholder="Name / Title" class="admin-input w-full rounded-lg bg-white border border-slate-300 px-3 py-2 text-xs text-slate-900 focus:border-blue-500 focus:outline-none" />
+                </div>
+              </div>
+
+              <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                <div>
+                  <label class="block text-[10px] font-semibold text-slate-500 mb-1" data-i18n="inqEmailLabel">회신받을 이메일 *</label>
+                  <input type="email" id="inqEmail" placeholder="client@company.com" class="admin-input w-full rounded-lg bg-white border border-slate-300 px-3 py-2 text-xs text-slate-900 focus:border-blue-500 focus:outline-none" />
+                </div>
+                <div>
+                  <label class="block text-[10px] font-semibold text-slate-500 mb-1" data-i18n="inqPhoneLabel">연락처 (휴대폰/유선) *</label>
+                  <input type="text" id="inqPhone" placeholder="+82-10-0000-0000" class="admin-input w-full rounded-lg bg-white border border-slate-300 px-3 py-2 text-xs text-slate-900 focus:border-blue-500 focus:outline-none" />
+                </div>
+              </div>
+
+              <div>
+                <label class="block text-[10px] font-semibold text-slate-500 mb-1" data-i18n="inqMsgLabel">문의 내용 (의뢰 범위, 희망 일정, 예산 등) *</label>
+                <textarea id="inqMsg" rows="3" placeholder="Project scope, schedule, budget, or manufacturing partnership details..." class="admin-input w-full rounded-lg bg-white border border-slate-300 px-3 py-2 text-xs text-slate-900 focus:border-blue-500 focus:outline-none"></textarea>
+              </div>
+
+              <button type="button" onclick="submitInquiry()" class="w-full py-2.5 rounded-xl bg-blue-600 hover:bg-blue-700 text-white text-xs font-bold shadow-sm transition">
+                📨 <span data-i18n="inqSubmitBtn">dicondesign@naver.com 으로 문의 접수 및 메일 보내기</span>
+              </button>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ==================== 5. 숨김 관리자 인증 모달 ==================== -->
+  <div id="adminAuthModal" class="hidden fixed inset-0 z-50 bg-slate-900/75 backdrop-blur-sm flex items-center justify-center p-4">
+    <div class="bg-white border border-slate-200 rounded-2xl max-w-md w-full p-6 space-y-4 shadow-2xl text-slate-900">
+      <div class="flex items-center justify-between border-b border-slate-200 pb-3">
+        <div>
+          <h3 class="text-sm font-extrabold text-slate-900">DICONDESIGN 관리자 보안 인증</h3>
+          <p class="text-[11px] text-slate-500">Supabase Auth 계정 또는 로컬 데모 모드로 인증합니다.</p>
+        </div>
+        <button type="button" onclick="document.getElementById('adminAuthModal').classList.add('hidden')" class="text-slate-400 hover:text-slate-900 font-bold">✕</button>
+      </div>
+
+      <div class="space-y-3">
+        <div>
+          <label class="block text-[11px] font-semibold text-slate-600 mb-1">관리자 이메일 (Supabase Auth User)</label>
+          <input type="email" id="authEmail" placeholder="dicondesign@naver.com" class="w-full rounded-lg bg-slate-50 border border-slate-300 px-3 py-2 text-xs text-slate-900 focus:border-blue-500 focus:outline-none" />
+        </div>
+        <div>
+          <label class="block text-[11px] font-semibold text-slate-600 mb-1">비밀번호</label>
+          <input type="password" id="authPassword" placeholder="••••••••" onkeydown="if(event.key==='Enter') handleAdminLogin()" class="w-full rounded-lg bg-slate-50 border border-slate-300 px-3 py-2 text-xs text-slate-900 focus:border-blue-500 focus:outline-none" />
+        </div>
+        <button type="button" onclick="handleAdminLogin()" class="w-full py-2.5 rounded-xl bg-slate-900 hover:bg-blue-600 text-white text-xs font-bold transition">
+          🔐 관리자 로그인
+        </button>
+      </div>
+
+      <div class="pt-3 border-t border-slate-100 flex items-center justify-between text-[11px]">
+        <span class="text-slate-400">Supabase 키가 아직 미설정된 경우:</span>
+        <button type="button" onclick="openSupabaseConfigModal()" class="text-blue-600 font-semibold hover:underline">
+          ⚙ Supabase URL/Key 연결 설정
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ==================== 6. Supabase 클라우드 DB 연결 설정 모달 ==================== -->
+  <div id="supabaseConfigModal" class="hidden fixed inset-0 z-50 bg-slate-900/75 backdrop-blur-sm flex items-center justify-center p-4">
+    <div class="bg-white border border-slate-200 rounded-2xl max-w-lg w-full p-6 space-y-4 shadow-2xl text-slate-900">
+      <div class="flex items-center justify-between border-b border-slate-200 pb-3">
+        <div>
+          <h3 class="text-sm font-extrabold text-slate-900">Supabase 클라우드 DB & Storage 연결</h3>
+          <p class="text-[11px] text-slate-500">Project Settings → API 에서 URL과 Publishable(Anon) 키를 입력하세요.</p>
+        </div>
+        <button type="button" onclick="document.getElementById('supabaseConfigModal').classList.add('hidden')" class="text-slate-400 hover:text-slate-900 font-bold">✕</button>
+      </div>
+
+      <div class="space-y-3">
+        <div>
+          <label class="block text-[11px] font-semibold text-slate-600 mb-1">Supabase Project URL</label>
+          <input type="text" id="cfgSupabaseUrl" placeholder="https://xxxxxxxxxxxx.supabase.co" class="w-full rounded-lg bg-slate-50 border border-slate-300 px-3 py-2 text-xs mono text-slate-900" />
+        </div>
+        <div>
+          <label class="block text-[11px] font-semibold text-slate-600 mb-1">Supabase Publishable / Anon Key</label>
+          <input type="text" id="cfgSupabaseKey" placeholder="sb_publishable_... 또는 eyJhbGci..." class="w-full rounded-lg bg-slate-50 border border-slate-300 px-3 py-2 text-xs mono text-slate-900" />
+        </div>
+        <div class="flex gap-2">
+          <button type="button" onclick="saveSupabaseConfig()" class="flex-1 py-2.5 rounded-xl bg-blue-600 hover:bg-blue-700 text-white text-xs font-bold">
+            저장 및 클라우드 연결
+          </button>
+          <button type="button" onclick="clearSupabaseConfig()" class="px-3.5 py-2.5 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-semibold">
+            로컬 모드로 전환
+          </button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ==================== 7. Client 문의 내역 모달 ==================== -->
+  <div id="leadsModal" class="hidden fixed inset-0 z-50 bg-slate-900/70 backdrop-blur-sm flex items-center justify-center p-4">
+    <div class="bg-white border border-slate-200 rounded-2xl max-w-xl w-full p-6 space-y-4 shadow-2xl text-slate-900">
+      <div class="flex items-center justify-between border-b border-slate-200 pb-3">
+        <div>
+          <h3 class="text-sm font-bold text-slate-900">Client 문의 접수 인박스 (dicondesign@naver.com)</h3>
+          <p class="text-[11px] text-slate-500">방문자가 문의하기 폼으로 접수한 내역입니다.</p>
+        </div>
+        <button type="button" onclick="document.getElementById('leadsModal').classList.add('hidden')" class="text-slate-400 hover:text-slate-900 font-bold">✕</button>
+      </div>
+      <div id="leadsList" class="space-y-2.5 max-h-80 overflow-y-auto"></div>
+    </div>
+  </div>
+
+  <!-- 알림 토스트 -->
+  <div id="toast" class="hidden fixed bottom-6 right-6 z-50 bg-slate-900 text-white px-4 py-3 rounded-xl shadow-xl text-xs font-semibold flex items-center gap-2">
+    <span class="w-2 h-2 rounded-full bg-blue-400"></span>
+    <span id="toastMsg">처리되었습니다.</span>
+  </div>
+
+  <script>
+    const HARDCODED_SUPABASE_URL = "https://eozoyvzgxofawuyvjoqi.supabase.co";
+    const HARDCODED_SUPABASE_ANON_KEY = "sb_publishable_ujFDxzgiSaoUs8CqWpGjMQ_8NExzV7j";
+    const STORAGE_BUCKET = "dicondesign-assets";
+
+    let supabaseClient = null;
+    let isAdminAuthenticated = false;
+    let currentTheme = localStorage.getItem('dicondesign_theme') || 'light';
+    let currentLang = localStorage.getItem('dicondesign_lang') || 'ko';
+    // 기본 정렬: 'oldest' (등록순), 선택 가능: 'newest' (최신순)
+    let currentSortOrder = localStorage.getItem('dicondesign_sort_order') || 'oldest';
+    let logoClickCount = 0;
+    let logoClickTimer = null;
+    let customBrandLogo = localStorage.getItem('dicondesign_brand_logo') || "";
+
+    // ==================== 브랜드 로고 이미지(PNG/SVG) 관리 ====================
+    function renderBrandLogo() {
+      const badgeEl = document.getElementById('logoBadge');
+      const imgEl = document.getElementById('customLogoImg');
+      const admPreview = document.getElementById('adminLogoPreview');
+      const admFallback = document.getElementById('adminLogoFallbackText');
+
+      if (customBrandLogo) {
+        badgeEl.classList.add('hidden');
+        imgEl.src = customBrandLogo;
+        imgEl.classList.remove('hidden');
+
+        if (admPreview && admFallback) {
+          admPreview.src = customBrandLogo;
+          admPreview.classList.remove('hidden');
+          admFallback.classList.add('hidden');
+        }
+      } else {
+        imgEl.classList.add('hidden');
+        imgEl.src = "";
+        badgeEl.classList.remove('hidden');
+
+        if (admPreview && admFallback) {
+          admPreview.classList.add('hidden');
+          admPreview.src = "";
+          admFallback.classList.remove('hidden');
+        }
+      }
+    }
+
+    async function handleBrandLogoUpload(e) {
+      if (!isAdminAuthenticated) return;
+      const file = e.target.files[0];
+      if (!file) return;
+
+      const compressedDataUrl = await compressImageFile(file, 400, 0.92);
+      const finalLogoUrl = await uploadAssetIfCloud(compressedDataUrl, "brand_logo");
+
+      customBrandLogo = finalLogoUrl;
+      localStorage.setItem('dicondesign_brand_logo', customBrandLogo);
+
+      if (supabaseClient) {
+        await supabaseClient.from('site_settings').upsert({
+          key: 'brand_logo',
+          value: { url: customBrandLogo }
+        });
+      }
+
+      renderBrandLogo();
+      showToast("상단 타이틀 로고 이미지가 적용되었습니다.");
+    }
+
+    async function resetBrandLogo() {
+      if (!isAdminAuthenticated) return;
+      customBrandLogo = "";
+      localStorage.removeItem('dicondesign_brand_logo');
+
+      if (supabaseClient) {
+        await supabaseClient.from('site_settings').upsert({
+          key: 'brand_logo',
+          value: { url: "" }
+        });
+      }
+
+      renderBrandLogo();
+      showToast("기본 DC 심볼로 복원되었습니다.");
+    }
+
+    // ==================== 푸터(Footer) 기본값 및 관리 ====================
+    const DEFAULT_FOOTER = {
+      phone: "010-3705-6774",
+      email: "diconn@daum.net",
+      location: "서울 마포구 큰우물로 76 고려빌딩 403호",
+      ceo: "박동욱 · Since 2006",
+      bizNo: "214-10-24691",
+      copyright: "© 2006–2026 DICONDESIGN. All Rights Reserved."
+    };
+
+    let footerData = { ...DEFAULT_FOOTER };
+
+    function loadFooterData() {
+      try {
+        const saved = JSON.parse(localStorage.getItem('dicondesign_footer'));
+        if (saved && typeof saved === 'object') {
+          footerData = { ...DEFAULT_FOOTER, ...saved };
+        }
+      } catch (e) {
+        footerData = { ...DEFAULT_FOOTER };
+      }
+      renderFooter();
+      populateFooterAdminForm();
+    }
+
+    function renderFooter() {
+      document.getElementById('dispFtPhone').textContent = footerData.phone || DEFAULT_FOOTER.phone;
+      document.getElementById('dispFtEmail').textContent = footerData.email || DEFAULT_FOOTER.email;
+      document.getElementById('dispFtLocation').textContent = footerData.location || DEFAULT_FOOTER.location;
+      document.getElementById('dispFtCeo').textContent = footerData.ceo || DEFAULT_FOOTER.ceo;
+      document.getElementById('dispFtBizNo').textContent = footerData.bizNo || DEFAULT_FOOTER.bizNo;
+      document.getElementById('dispFtCopyright').textContent = footerData.copyright || DEFAULT_FOOTER.copyright;
+    }
+
+    function populateFooterAdminForm() {
+      document.getElementById('ftPhone').value = footerData.phone || "";
+      document.getElementById('ftEmail').value = footerData.email || "";
+      document.getElementById('ftLocation').value = footerData.location || "";
+      document.getElementById('ftCeo').value = footerData.ceo || "";
+      document.getElementById('ftBizNo').value = footerData.bizNo || "";
+      document.getElementById('ftCopyright').value = footerData.copyright || "";
+    }
+
+    async function saveFooterSettings() {
+      if (!isAdminAuthenticated) return;
+      footerData = {
+        phone: document.getElementById('ftPhone').value.trim() || DEFAULT_FOOTER.phone,
+        email: document.getElementById('ftEmail').value.trim() || DEFAULT_FOOTER.email,
+        location: document.getElementById('ftLocation').value.trim() || DEFAULT_FOOTER.location,
+        ceo: document.getElementById('ftCeo').value.trim() || DEFAULT_FOOTER.ceo,
+        bizNo: document.getElementById('ftBizNo').value.trim() || DEFAULT_FOOTER.bizNo,
+        copyright: document.getElementById('ftCopyright').value.trim() || DEFAULT_FOOTER.copyright
+      };
+      localStorage.setItem('dicondesign_footer', JSON.stringify(footerData));
+      if (supabaseClient) {
+        await supabaseClient.from('site_settings').upsert({ key: 'footer', value: footerData });
+      }
+      renderFooter();
+      showToast("하단 푸터 정보가 저장 및 반영되었습니다.");
+    }
+
+    // ==================== 다국어(KO / EN) 사전 ====================
+    const I18N = {
+      ko: {
+        brandSub: "양산 설계 검증 신제품 디자인 포트폴리오 & 프로젝트 아카이브",
+        tabShowcase: "쇼케이스",
+        tabAdmin: "CMS 등록·관리",
+        inboxLabel: "문의함",
+        dbConfigLabel: "DB 설정",
+        logoutLabel: "로그아웃",
+        dayMode: "낮 모드 (클릭 시 전환)",
+        nightMode: "밤 모드 (클릭 시 전환)",
+        heroHeading: "양산 설계 검증 완료 신제품 디자인 쇼케이스",
+        heroDesc: "명확한 수치와 엔지니어링 근거로 정리된 디자인 기술서 및 다각도·디테일 비주얼 아카이브입니다.",
+        allCategory: "전체",
+        addCategoryBtn: "분류 추가",
+        sortOldest: "등록순",
+        sortNewest: "최신순",
+        prevProduct: "이전 제품",
+        nextProduct: "다음 제품",
+        galleryTitle: "VISUAL GALLERY (1:1 정사각형 트림 · 대표 & 디테일)",
+        clientLabel: "Client",
+        devCostLabel: "디자인 개발비용",
+        spec1Title: "1. 상품 개요 (요약)",
+        spec2Title: "2. 기획 배경 및 개발 목적 (Pain Point & 해결 과제)",
+        spec3Title: "3. 디자인 콘셉트 및 차별성 (Form · Color · Material · Finish & 구조 혁신)",
+        spec4Title: "4. 사용성 및 인간공학적 배려 (UI/UX · 조작 편의성 · 안전성)",
+        spec5Title: "5. 친환경성 및 지속가능성 (모듈화 · 재활용 소재 · 에너지 효율)",
+        inquireBtn: "문의하기",
+        inqFormHeading: "Client 프로젝트 및 디자인 개발 문의",
+        closeBtn: "닫기 ✕",
+        inqCompanyLabel: "회사명 / 소속 (Client) *",
+        inqNameLabel: "담당자 성함 / 직책 *",
+        inqEmailLabel: "회신받을 이메일 *",
+        inqPhoneLabel: "연락처 (휴대폰/유선) *",
+        inqMsgLabel: "문의 내용 (의뢰 범위, 희망 일정, 예산 등) *",
+        inqSubmitBtn: "dicondesign@naver.com 으로 문의 접수 및 메일 보내기",
+        cardCostPrefix: "개발비용: ",
+        cardMore: "자세히 →",
+        mainCutLabel: "대표 컷",
+        detailCutPrefix: "상세 #",
+        footerCeoTitle: "대표",
+        bizNoLabel: "사업자등록번호"
+      },
+      en: {
+        brandSub: "Production-Ready Industrial Design & Engineering Archive",
+        tabShowcase: "Showcase",
+        tabAdmin: "CMS Admin",
+        inboxLabel: "Inbox",
+        dbConfigLabel: "DB Setup",
+        logoutLabel: "Logout",
+        dayMode: "Switch to Light Mode",
+        nightMode: "Switch to Dark Mode",
+        heroHeading: "Production-Verified New Product Design Showcase",
+        heroDesc: "Engineering-backed design specifications and multi-angle detail visual archive for manufacturers and partners.",
+        allCategory: "All",
+        addCategoryBtn: "Add Category",
+        sortOldest: "Chronological",
+        sortNewest: "Newest First",
+        prevProduct: "Prev",
+        nextProduct: "Next",
+        galleryTitle: "VISUAL GALLERY (1:1 SQUARE TRIM · MAIN & DETAILS)",
+        clientLabel: "Client",
+        devCostLabel: "Design Development Fee",
+        spec1Title: "1. Product Overview (Summary)",
+        spec2Title: "2. Planning Background & Purpose (Pain Points & Solutions)",
+        spec3Title: "3. Design Concept & Differentiation (Form · Color · Material · Finish)",
+        spec4Title: "4. Usability & Ergonomics (UI/UX · Convenience · Safety)",
+        spec5Title: "5. Eco-Friendliness & Sustainability (Modular · Recycled Materials · Efficiency)",
+        inquireBtn: "Inquire Now",
+        inqFormHeading: "Client Project & Design Development Inquiry",
+        closeBtn: "Close ✕",
+        inqCompanyLabel: "Company / Organization (Client) *",
+        inqNameLabel: "Contact Name / Title *",
+        inqEmailLabel: "Reply Email *",
+        inqPhoneLabel: "Phone Number *",
+        inqMsgLabel: "Inquiry Details (Scope, Timeline, Budget, etc.) *",
+        inqSubmitBtn: "Submit & Send Email to dicondesign@naver.com",
+        cardCostPrefix: "Dev Fee: ",
+        cardMore: "Details →",
+        mainCutLabel: "Main",
+        detailCutPrefix: "Detail #",
+        footerCeoTitle: "CEO",
+        bizNoLabel: "Business Reg. No."
+      }
+    };
+
+    const CATEGORY_EN_MAP = {
+      "모빌리티/기타": "Mobility / Etc.",
+      "뷰티/헬스케어": "Beauty / Healthcare",
+      "소형가전": "Small Appliances",
+      "산업/안전기기": "Industrial / Safety"
+    };
+
+    function t(key) {
+      return (I18N[currentLang] && I18N[currentLang][key]) || I18N.ko[key] || key;
+    }
+
+    function formatCategoryName(cat) {
+      if (currentLang === 'en' && CATEGORY_EN_MAP[cat]) {
+        return CATEGORY_EN_MAP[cat];
+      }
+      return cat;
+    }
+
+    function applyLanguage(lang) {
+      currentLang = lang;
+      localStorage.setItem('dicondesign_lang', lang);
+
+      document.getElementById('langLabel').textContent = lang === 'ko' ? 'EN' : 'KR';
+      document.getElementById('brandSub').textContent = t('brandSub');
+      document.getElementById('heroHeading').textContent = t('heroHeading');
+      document.getElementById('heroDesc').textContent = t('heroDesc');
+      document.getElementById('btnThemeToggle').title = currentTheme === 'dark' ? t('dayMode') : t('nightMode');
+
+      document.querySelectorAll('[data-i18n]').forEach(el => {
+        const key = el.getAttribute('data-i18n');
+        el.textContent = t(key);
+      });
+
+      renderCategoryUI();
+      renderShowcase();
+      if (activeDetailProject && !document.getElementById('detailModal').classList.contains('hidden')) {
+        openDetailModalById(activeDetailProject.id);
+      }
+    }
+
+    function toggleLanguage() {
+      applyLanguage(currentLang === 'ko' ? 'en' : 'ko');
+      showToast(currentLang === 'en' ? "Switched to English mode." : "한국어 모드로 전환되었습니다.");
+    }
+
+    // ==================== 정렬(등록순 / 최신순) 관리 ====================
+    function syncSortSelectUI() {
+      const sel1 = document.getElementById('sortOrderSelect');
+      const sel2 = document.getElementById('adminSortOrderSelect');
+      if (sel1) sel1.value = currentSortOrder;
+      if (sel2) sel2.value = currentSortOrder;
+    }
+
+    async function changeSortOrder(order) {
+      currentSortOrder = order === 'newest' ? 'newest' : 'oldest';
+      localStorage.setItem('dicondesign_sort_order', currentSortOrder);
+      syncSortSelectUI();
+      renderShowcase();
+      if (isAdminAuthenticated) renderAdminList();
+    }
+
+    function getSortedProjectsList(sourceList) {
+      const arr = [...sourceList];
+      arr.sort((a, b) => {
+        const ta = a.createdAt ? new Date(a.createdAt).getTime() : 0;
+        const tb = b.createdAt ? new Date(b.createdAt).getTime() : 0;
+        if (ta !== tb) {
+          return currentSortOrder === 'oldest' ? ta - tb : tb - ta;
+        }
+        return currentSortOrder === 'oldest'
+          ? String(a.id).localeCompare(String(b.id))
+          : String(b.id).localeCompare(String(a.id));
+      });
+      return arr;
+    }
+
+    // ==================== Supabase 연결 ====================
+    function getSupabaseCreds() {
+      const url = HARDCODED_SUPABASE_URL || localStorage.getItem('dicondesign_sb_url') || "";
+      const key = HARDCODED_SUPABASE_ANON_KEY || localStorage.getItem('dicondesign_sb_key') || "";
+      return { url, key };
+    }
+
+    function initSupabase() {
+      const { url, key } = getSupabaseCreds();
+      if (url && key && window.supabase) {
+        try {
+          supabaseClient = window.supabase.createClient(url, key);
+          return true;
+        } catch (e) {
+          console.error("Supabase init error:", e);
+        }
+      }
+      supabaseClient = null;
+      return false;
+    }
+
+    // ==================== 낮 / 밤 테마 전환 ====================
+    function applyTheme(theme) {
+      currentTheme = theme;
+      localStorage.setItem('dicondesign_theme', theme);
+      const isDark = theme === 'dark';
+
+      document.body.className = isDark
+        ? "min-h-screen flex flex-col bg-[#090d16] text-slate-100"
+        : "min-h-screen flex flex-col bg-white text-slate-900";
+
+      const header = document.getElementById('mainHeader');
+      header.className = isDark
+        ? "sticky top-0 z-40 w-full backdrop-blur-md border-b border-slate-800 bg-[#0b1120]/95 px-4 sm:px-8 py-3.5 transition-colors"
+        : "sticky top-0 z-40 w-full backdrop-blur-md border-b border-slate-200 bg-white/95 px-4 sm:px-8 py-3.5 transition-colors";
+
+      document.getElementById('brandTitle').className = isDark ? "text-lg font-extrabold tracking-tight text-white truncate" : "text-lg font-extrabold tracking-tight text-slate-900 truncate";
+      document.getElementById('brandSub').className = isDark ? "text-[11px] text-slate-400 truncate" : "text-[11px] text-slate-500 truncate";
+      document.getElementById('logoBadge').className = (customBrandLogo ? "hidden " : "") + (isDark
+        ? "w-9 h-9 rounded-lg bg-blue-600 text-white flex items-center justify-center font-extrabold text-sm tracking-tighter shadow-sm group-hover:bg-blue-500 transition shrink-0"
+        : "w-9 h-9 rounded-lg bg-slate-900 text-white flex items-center justify-center font-extrabold text-sm tracking-tighter shadow-sm group-hover:bg-blue-600 transition shrink-0");
+
+      const hero = document.getElementById('heroBanner');
+      hero.className = isDark
+        ? "w-full flex flex-col lg:flex-row lg:items-center justify-between gap-4 mb-6 bg-slate-900/80 border border-slate-800 rounded-2xl p-5 transition-colors"
+        : "w-full flex flex-col lg:flex-row lg:items-center justify-between gap-4 mb-6 bg-slate-50 border border-slate-200 rounded-2xl p-5 transition-colors";
+
+      document.getElementById('heroHeading').className = isDark ? "text-xl font-bold text-white" : "text-xl font-bold text-slate-900";
+      document.getElementById('heroDesc').className = isDark ? "text-xs text-slate-400 mt-1" : "text-xs text-slate-500 mt-1";
+
+      const sortSel = document.getElementById('sortOrderSelect');
+      if (sortSel) {
+        sortSel.className = isDark
+          ? "h-8 px-2.5 rounded-full border border-slate-700 bg-slate-800 text-slate-200 text-xs font-semibold focus:border-blue-500 focus:outline-none cursor-pointer"
+          : "h-8 px-2.5 rounded-full border border-slate-200 bg-white text-slate-700 text-xs font-semibold focus:border-blue-500 focus:outline-none cursor-pointer";
+      }
+
+      document.querySelectorAll('.cat-arrow-btn').forEach(btn => {
+        btn.className = isDark
+          ? "cat-arrow-btn w-7 h-7 rounded-full border border-slate-700 bg-slate-800 hover:bg-slate-700 text-slate-200 flex items-center justify-center text-xs font-bold shrink-0 shadow-2xs transition"
+          : "cat-arrow-btn w-7 h-7 rounded-full border border-slate-200 bg-white hover:bg-slate-100 text-slate-600 flex items-center justify-center text-xs font-bold shrink-0 shadow-2xs transition";
+      });
+
+      const footer = document.getElementById('mainFooter');
+      const footerBar = document.getElementById('footerBottomBar');
+      const footerBrand = document.getElementById('footerBrand');
+      if (isDark) {
+        footer.className = "w-full border-t border-slate-800 bg-[#0b1120] text-slate-200 mt-12 transition-colors";
+        footerBar.className = "max-w-6xl mx-auto mt-8 pt-6 border-t border-slate-800 flex flex-col sm:flex-row items-center justify-between gap-2 text-xs text-slate-400";
+        footerBrand.className = "font-semibold text-white";
+      } else {
+        footer.className = "w-full border-t border-slate-200 bg-slate-50 text-slate-700 mt-12 transition-colors";
+        footerBar.className = "max-w-6xl mx-auto mt-8 pt-6 border-t border-slate-200 flex flex-col sm:flex-row items-center justify-between gap-2 text-xs text-slate-500";
+        footerBrand.className = "font-semibold text-slate-700";
+      }
+
+      const btnLang = document.getElementById('btnLangToggle');
+      btnLang.className = isDark
+        ? "h-9 px-3 rounded-full border border-slate-700 bg-slate-800 hover:bg-slate-700 text-slate-200 text-xs font-bold shadow-xs transition flex items-center gap-1"
+        : "h-9 px-3 rounded-full border border-slate-200 bg-slate-50 hover:bg-slate-100 text-slate-800 text-xs font-bold shadow-xs transition flex items-center gap-1";
+
+      const btnTheme = document.getElementById('btnThemeToggle');
+      if (isDark) {
+        btnTheme.className = "w-9 h-9 rounded-full border border-slate-700 bg-slate-800 hover:bg-slate-700 text-amber-300 text-sm font-bold shadow-xs transition flex items-center justify-center";
+        document.getElementById('themeIcon').textContent = "☀️";
+        btnTheme.title = t('dayMode');
+      } else {
+        btnTheme.className = "w-9 h-9 rounded-full border border-slate-200 bg-slate-50 hover:bg-slate-100 text-slate-800 text-sm font-bold shadow-xs transition flex items-center justify-center";
+        document.getElementById('themeIcon').textContent = "🌙";
+        btnTheme.title = t('nightMode');
+      }
+
+      document.querySelectorAll('.admin-panel').forEach(el => {
+        el.className = isDark
+          ? "admin-panel bg-slate-900 border border-slate-800 rounded-2xl p-5 space-y-4"
+          : "admin-panel bg-slate-50 border border-slate-200 rounded-2xl p-5 space-y-4";
+      });
+      document.querySelectorAll('.admin-input').forEach(el => {
+        el.className = isDark
+          ? el.className.replace(/bg-white|border-slate-300|text-slate-900/g, '').trim() + " bg-slate-950 border-slate-700 text-white"
+          : el.className.replace(/bg-slate-950|border-slate-700|text-white/g, '').trim() + " bg-white border-slate-300 text-slate-900";
+      });
+
+      const mCard = document.getElementById('detailModalCard');
+      const mHead = document.getElementById('detailModalHeader');
+      const mLeft = document.getElementById('detailModalLeft');
+      const mRight = document.getElementById('detailModalRight');
+      if (isDark) {
+        mCard.className = "bg-slate-900 border border-slate-700 rounded-2xl max-w-7xl w-full overflow-hidden shadow-2xl my-auto";
+        mHead.className = "flex flex-wrap items-center justify-between gap-2 px-5 py-3.5 border-b border-slate-800 bg-slate-950";
+        mLeft.className = "bg-slate-950 p-5 sm:p-6 flex flex-col justify-between border-b md:border-b-0 md:border-r border-slate-800 space-y-3";
+        mRight.className = "p-5 sm:p-6 space-y-4 max-h-[82vh] overflow-y-auto bg-slate-900";
+        document.getElementById('mTitle').className = "text-xl font-extrabold text-white leading-snug";
+        document.getElementById('mClient').className = "text-sm font-bold text-white mt-0.5";
+      } else {
+        mCard.className = "bg-white border border-slate-200 rounded-2xl max-w-7xl w-full overflow-hidden shadow-2xl my-auto";
+        mHead.className = "flex flex-wrap items-center justify-between gap-2 px-5 py-3.5 border-b border-slate-200 bg-slate-50";
+        mLeft.className = "bg-slate-50 p-5 sm:p-6 flex flex-col justify-between border-b md:border-b-0 md:border-r border-slate-200 space-y-3";
+        mRight.className = "p-5 sm:p-6 space-y-4 max-h-[82vh] overflow-y-auto bg-white";
+        document.getElementById('mTitle').className = "text-xl font-extrabold text-slate-900 leading-snug";
+        document.getElementById('mClient').className = "text-sm font-bold text-slate-900 mt-0.5";
+      }
+
+      document.querySelectorAll('.modal-metric-box, .modal-spec-box').forEach(el => {
+        if (isDark) {
+          el.classList.remove('bg-slate-50', 'border-slate-200', 'bg-amber-50/70', 'border-amber-200');
+          el.classList.add('bg-slate-950', 'border-slate-800');
+        } else {
+          el.classList.remove('bg-slate-950', 'border-slate-800');
+          el.classList.add('bg-slate-50', 'border-slate-200');
+        }
+      });
+      document.querySelectorAll('.modal-spec-text').forEach(el => {
+        el.className = isDark
+          ? "modal-spec-text text-slate-200 leading-relaxed whitespace-pre-line"
+          : "modal-spec-text text-slate-700 leading-relaxed whitespace-pre-line";
+      });
+
+      renderCategoryUI();
+      renderShowcase();
+      updateLivePreview();
+    }
+
+    function toggleTheme() {
+      applyTheme(currentTheme === 'light' ? 'dark' : 'light');
+    }
+
+    function scrollCategoryBar(offset) {
+      const wrap = document.getElementById('categoryScrollWrapper');
+      if (wrap) {
+        wrap.scrollBy({ left: offset, behavior: 'smooth' });
+      }
+    }
+
+    // ==================== 숨김 관리자 접근 & Auth ====================
+    function handleLogoClick() {
+      logoClickCount++;
+      clearTimeout(logoClickTimer);
+      logoClickTimer = setTimeout(() => { logoClickCount = 0; }, 2000);
+      if (logoClickCount >= 5) {
+        logoClickCount = 0;
+        openAdminEntry();
+      }
+    }
+
+    function openAdminEntry() {
+      if (isAdminAuthenticated) {
+        switchView('admin');
+        return;
+      }
+      document.getElementById('adminAuthModal').classList.remove('hidden');
+    }
+
+    async function handleAdminLogin() {
+      const email = document.getElementById('authEmail').value.trim();
+      const password = document.getElementById('authPassword').value.trim();
+
+      if (supabaseClient) {
+        if (!email || !password) {
+          alert("관리자 이메일과 비밀번호를 입력해 주세요.");
+          return;
+        }
+        const { error } = await supabaseClient.auth.signInWithPassword({ email, password });
+        if (error) {
+          alert("인증 실패: " + error.message);
+          return;
+        }
+        isAdminAuthenticated = true;
+        document.getElementById('adminAuthModal').classList.add('hidden');
+        enableAdminUI();
+        await loadAllDataFromCloud();
+        switchView('admin');
+        showToast("Supabase 보안 인증 완료! 관리자 모드가 활성화되었습니다.");
+      } else {
+        if (!password) {
+          alert("로컬 테스트 비밀번호를 입력해 주세요. (기본: dicon2026)");
+          return;
+        }
+        if (password === "dicon2026" || password.length >= 4) {
+          isAdminAuthenticated = true;
+          document.getElementById('adminAuthModal').classList.add('hidden');
+          enableAdminUI();
+          switchView('admin');
+          showToast("로컬 관리자 모드로 진입했습니다.");
+        }
+      }
+    }
+
+    function enableAdminUI() {
+      document.getElementById('adminNavControls').classList.remove('hidden');
+      document.getElementById('btnAddCatTop').classList.remove('hidden');
+      populateFooterAdminForm();
+      renderBrandLogo();
+      syncSortSelectUI();
+    }
+
+    async function adminLogout() {
+      if (supabaseClient) {
+        await supabaseClient.auth.signOut();
+      }
+      isAdminAuthenticated = false;
+      document.getElementById('adminNavControls').classList.add('hidden');
+      document.getElementById('btnAddCatTop').classList.add('hidden');
+      switchView('showcase');
+      if (supabaseClient) await loadAllDataFromCloud();
+      showToast("관리자 로그아웃 되었습니다.");
+    }
+
+    function openSupabaseConfigModal() {
+      const { url, key } = getSupabaseCreds();
+      document.getElementById('cfgSupabaseUrl').value = url;
+      document.getElementById('cfgSupabaseKey').value = key;
+      document.getElementById('supabaseConfigModal').classList.remove('hidden');
+    }
+
+    async function saveSupabaseConfig() {
+      const url = document.getElementById('cfgSupabaseUrl').value.trim();
+      const key = document.getElementById('cfgSupabaseKey').value.trim();
+      if (!url || !key) {
+        alert("Supabase Project URL과 키를 모두 입력해 주세요.");
+        return;
+      }
+      localStorage.setItem('dicondesign_sb_url', url);
+      localStorage.setItem('dicondesign_sb_key', key);
+      initSupabase();
+      document.getElementById('supabaseConfigModal').classList.add('hidden');
+      await loadAllDataFromCloud();
+      showToast("Supabase 클라우드 DB가 연결되었습니다.");
+    }
+
+    function clearSupabaseConfig() {
+      localStorage.removeItem('dicondesign_sb_url');
+      localStorage.removeItem('dicondesign_sb_key');
+      initSupabase();
+      document.getElementById('supabaseConfigModal').classList.add('hidden');
+      showToast("로컬 스토리지 모드로 전환되었습니다.");
+    }
+
+    // ==================== 기본 샘플 & 데이터 ====================
+    function makeSvgPlaceholder(title, sub, accent = '#2563eb') {
+      const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="800" height="800" viewBox="0 0 800 800">
+        <defs>
+          <linearGradient id="g" x1="0" y1="0" x2="1" y2="1">
+            <stop offset="0%" stop-color="#f1f5f9"/>
+            <stop offset="100%" stop-color="#e2e8f0"/>
+          </linearGradient>
+        </defs>
+        <rect width="800" height="800" fill="url(#g)"/>
+        <circle cx="400" cy="350" r="160" fill="none" stroke="${accent}" stroke-width="2" stroke-dasharray="6 6" opacity="0.45"/>
+        <rect x="300" y="200" width="200" height="300" rx="32" fill="#ffffff" stroke="${accent}" stroke-width="3"/>
+        <rect x="326" y="232" width="148" height="100" rx="14" fill="#e2e8f0"/>
+        <circle cx="400" cy="400" r="26" fill="none" stroke="#64748b" stroke-width="2"/>
+        <text x="400" y="575" fill="#0f172a" font-family="sans-serif" font-size="26" font-weight="bold" text-anchor="middle">${title}</text>
+        <text x="400" y="612" fill="#475569" font-family="monospace" font-size="16" text-anchor="middle">${sub}</text>
+      </svg>`;
+      return 'data:image/svg+xml;charset=UTF-8,' + encodeURIComponent(svg);
+    }
+
+    const DEFAULT_CATEGORIES = ["모빌리티/기타", "뷰티/헬스케어", "소형가전", "산업/안전기기"];
+
+    const DEFAULT_PROJECTS = [
+      {
+        id: "PRD-2026-01",
+        createdAt: "2026-01-01T00:00:00.000Z",
+        title: "SPAZIO AERO-PUMP PRO (프리미엄 스마트 전동 에어펌프)",
+        titleEn: "SPAZIO AERO-PUMP PRO (Premium Smart Electric Air Pump)",
+        category: "모빌리티/기타",
+        client: "(주)스파지오코리아 / SPAZIO Korea",
+        clientUrl: "https://www.dicondesign.co.kr",
+        devCost: "1,800만 원 / $14,000",
+        summary: "최대 150PSI 정밀 디지털 압력 제어와 스마트폰급 아노다이징 알루미늄 유니바디를 결합한 초소형 스마트 전동 에어펌프. 로드바이크·아웃도어·퍼스널 모빌리티 사용자를 타깃으로 휴대성과 방열 성능을 극대화함.",
+        summaryEn: "Ultra-compact smart electric air pump combining 150PSI precision digital pressure control with a smartphone-grade anodized aluminum unibody. Engineered for road cyclists, outdoor adventurers, and personal mobility riders.",
+        background: "기존 휴대용 전동 펌프의 투박한 공구형 외관, 10분 이상 연속 구동 시 플라스틱 하우징 열변형, 그리고 75dB 이상의 소음·진동 페인 포인트를 알루미늄 방열 바디와 내부 실리콘 댐핑 격벽 구조로 해결.",
+        backgroundEn: "Solves the bulky power-tool aesthetic, plastic housing heat deformation during 10+ minute continuous operation, and 75dB+ vibration noise of conventional pumps using a heat-dissipating aluminum unibody and internal silicone damping.",
+        conceptCmf: "Form: 모서리 R14 정밀 곡률의 심리스 미니멀 바디 / Color: 티타늄 그레이 & 딥 블랙 고대비 투톤 / Material & Finish: 6063 알루미늄 압출 아노다이징 + 고광택 PC 디스플레이 윈도우 / 구조 혁신: 측면 파팅 라인 없는 일체형 슬리브 조립.",
+        conceptCmfEn: "Form: Seamless minimal body with precision R14 edge curvature / Color: High-contrast Titanium Gray & Deep Black / Material & Finish: 6063 extruded anodized aluminum + high-gloss PC display window / Structural Innovation: Zero side parting line sleeve assembly.",
+        ergonomics: "한 손 파지(폭 54mm, 무게 380g)에 최적화된 무게중심 설계와 엄지 반경 내 단일 물리 택타일 버튼 배치. 고휘도 LED 실시간 압력 게이지(±0.5PSI 오차) 및 목표 압력 도달 시 자동 차단·과열 보호 회로 적용.",
+        ergonomicsEn: "Optimized center of gravity for single-hand grip (54mm width, 380g) with a thumb-accessible tactile button. High-brightness LED pressure gauge (±0.5PSI accuracy) with auto shut-off and thermal protection.",
+        sustainability: "모듈형 슬리브 조립 구조로 부품 교체 및 유지보수 용이성 확보. 100% 재활용 가능한 알루미늄 외장 및 PCR(재활용) 수지 내부 브래킷 적용, 대기전력 0.05W 미만 고효율 BMS 탑재.",
+        sustainabilityEn: "Modular sleeve architecture simplifies part replacement and maintenance. Built with 100% recyclable aluminum exterior, PCR recycled internal brackets, and ultra-low standby (<0.05W) BMS.",
+        vault: false,
+        heroImg: makeSvgPlaceholder("SPAZIO AERO-PUMP", "DICONDESIGN · MAIN CUT", "#2563eb"),
+        detailImgs: [
+          makeSvgPlaceholder("FRONT & SIDE VIEW", "PROPORTION · 54x142mm", "#2563eb"),
+          makeSvgPlaceholder("BUTTON & LED DETAIL", "TACTILE SWITCH · ±0.5PSI", "#4f46e5"),
+          makeSvgPlaceholder("TOP NOZZLE & USB-C", "BRAIDED HOSE · IP54", "#059669")
+        ]
+      }
+    ];
+
+    let categories = [...DEFAULT_CATEGORIES];
+    let projects = [...DEFAULT_PROJECTS];
+    let leads = [];
+    let currentCategory = 'ALL';
+    let uploadedHeroData = '';
+    let uploadedDetailList = [];
+    let activeDetailProject = null;
+    let currentEditingId = null;
+
+    function loadLocalFallback() {
+      try {
+        categories = JSON.parse(localStorage.getItem('dicondesign_categories')) || [...DEFAULT_CATEGORIES];
+        projects = JSON.parse(localStorage.getItem('dicondesign_projects_v4')) || [...DEFAULT_PROJECTS];
+        leads = JSON.parse(localStorage.getItem('dicondesign_leads')) || [];
+      } catch (e) {
+        categories = [...DEFAULT_CATEGORIES];
+        projects = [...DEFAULT_PROJECTS];
+        leads = [];
+      }
+    }
+
+    function saveLocalFallback() {
+      try {
+        localStorage.setItem('dicondesign_categories', JSON.stringify(categories));
+        localStorage.setItem('dicondesign_projects_v4', JSON.stringify(projects));
+        localStorage.setItem('dicondesign_leads', JSON.stringify(leads));
+      } catch (e) {
+        console.warn("Local storage quota notice");
+      }
+      updateCounts();
+    }
+
+    async function loadAllDataFromCloud() {
+      if (!supabaseClient) {
+        loadLocalFallback();
+        renderCategoryUI();
+        renderShowcase();
+        updateCounts();
+        return;
+      }
+
+      const { data: catRows } = await supabaseClient.from('categories').select('*');
+      if (catRows && catRows.length > 0) {
+        const merged = new Set([...DEFAULT_CATEGORIES, ...catRows.map(r => r.name)]);
+        categories = Array.from(merged);
+      } else {
+        categories = [...DEFAULT_CATEGORIES];
+      }
+
+      // 기본 등록순(ascending: true)으로 DB 조회 후 클라이언트 정렬기에서 사용자 선택 반영
+      const { data: projRows, error: projErr } = await supabaseClient
+        .from('projects')
+        .select('*')
+        .order('created_at', { ascending: true });
+
+      if (!projErr && projRows) {
+        projects = projRows.map(r => ({
+          id: r.id,
+          createdAt: r.created_at || new Date().toISOString(),
+          title: r.title,
+          titleEn: r.title_en || "",
+          category: r.category,
+          client: r.client,
+          clientUrl: r.client_url || "",
+          devCost: r.dev_cost,
+          summary: r.summary,
+          summaryEn: r.summary_en || "",
+          background: r.background,
+          backgroundEn: r.background_en || "",
+          conceptCmf: r.concept_cmf,
+          conceptCmfEn: r.concept_cmf_en || "",
+          ergonomics: r.ergonomics,
+          ergonomicsEn: r.ergonomics_en || "",
+          sustainability: r.sustainability,
+          sustainabilityEn: r.sustainability_en || "",
+          vault: r.vault,
+          heroImg: r.hero_img,
+          detailImgs: Array.isArray(r.detail_imgs) ? r.detail_imgs : []
+        }));
+      }
+
+      const { data: settingRows } = await supabaseClient
+        .from('site_settings')
+        .select('*');
+      if (settingRows && Array.isArray(settingRows)) {
+        const footerRow = settingRows.find(r => r.key === 'footer');
+        if (footerRow && footerRow.value) {
+          footerData = { ...DEFAULT_FOOTER, ...footerRow.value };
+          renderFooter();
+          populateFooterAdminForm();
+        }
+        const logoRow = settingRows.find(r => r.key === 'brand_logo');
+        if (logoRow && logoRow.value && typeof logoRow.value.url === 'string') {
+          customBrandLogo = logoRow.value.url;
+          if (customBrandLogo) {
+            localStorage.setItem('dicondesign_brand_logo', customBrandLogo);
+          } else {
+            localStorage.removeItem('dicondesign_brand_logo');
+          }
+          renderBrandLogo();
+        }
+      }
+
+      if (isAdminAuthenticated) {
+        const { data: inqRows } = await supabaseClient
+          .from('inquiries')
+          .select('*')
+          .order('created_at', { ascending: false });
+        if (inqRows) {
+          leads = inqRows.map(r => ({
+            id: r.id,
+            company: r.company,
+            name: r.name,
+            email: r.email,
+            phone: r.phone,
+            project: r.project,
+            msg: r.msg,
+            date: (r.created_at || "").slice(0, 10)
+          }));
+        }
+      }
+
+      renderCategoryUI();
+      renderShowcase();
+      if (isAdminAuthenticated) renderAdminList();
+      updateCounts();
+    }
+
+    function updateCounts() {
+      document.getElementById('publishedCountBadge').textContent = projects.length;
+      document.getElementById('leadBadge').textContent = leads.length;
+    }
+
+    function showToast(msg) {
+      const t = document.getElementById('toast');
+      document.getElementById('toastMsg').textContent = msg;
+      t.classList.remove('hidden');
+      setTimeout(() => t.classList.add('hidden'), 3600);
+    }
+
+    function normalizeUrl(url) {
+      if (!url) return "";
+      const trimmed = url.trim();
+      if (!trimmed) return "";
+      if (/^https?:\/\//i.test(trimmed)) return trimmed;
+      return "https://" + trimmed;
+    }
+
+    // ==================== 분류 관리 ====================
+    function renderCategoryUI() {
+      const isDark = currentTheme === 'dark';
+      const filterBox = document.getElementById('categoryFilterContainer');
+      const activeCls = "px-3.5 py-1.5 rounded-full text-xs font-bold bg-blue-600 text-white shadow-xs shrink-0 whitespace-nowrap";
+      const inactiveCls = isDark
+        ? "px-3.5 py-1.5 rounded-full text-xs font-medium bg-slate-800 text-slate-300 border border-slate-700 hover:bg-slate-700 shrink-0 whitespace-nowrap"
+        : "px-3.5 py-1.5 rounded-full text-xs font-medium bg-white text-slate-600 border border-slate-200 hover:bg-slate-100 shrink-0 whitespace-nowrap";
+
+      let html = `<button type="button" onclick="filterCategory('ALL')" class="${currentCategory === 'ALL' ? activeCls : inactiveCls}">${t('allCategory')}</button>`;
+      categories.forEach(cat => {
+        html += `<button type="button" onclick="filterCategory('${cat.replace(/'/g, "\\'")}')" class="${currentCategory === cat ? activeCls : inactiveCls}">${formatCategoryName(cat)}</button>`;
+      });
+      filterBox.innerHTML = html;
+
+      const selectEl = document.getElementById('fCategory');
+      const prevVal = selectEl.value;
+      selectEl.innerHTML = categories.map(cat => `<option value="${cat}">${cat}</option>`).join('');
+      if (categories.includes(prevVal)) selectEl.value = prevVal;
+
+      const chipBox = document.getElementById('customCategoryChips');
+      chipBox.innerHTML = categories.map(cat => {
+        const isDefault = DEFAULT_CATEGORIES.includes(cat);
+        return `
+          <span class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[11px] font-medium ${isDark ? 'bg-slate-800 border-slate-700 text-slate-200' : 'bg-white border-slate-200 text-slate-700'} border">
+            ${cat}
+            ${isDefault
+              ? '<span class="text-[9px] text-slate-400">(기본)</span>'
+              : `<button type="button" onclick="removeCustomCategory('${cat.replace(/'/g, "\\'")}')" class="text-rose-500 hover:text-rose-600 font-bold">✕</button>`}
+          </span>
+        `;
+      }).join('');
+    }
+
+    async function promptAddCategory() {
+      const name = prompt("추가할 새 분류(카테고리) 이름을 입력하세요:\n(예: 의료기기, 생활용품, 로봇/자동화 등)");
+      if (!name) return;
+      const trimmed = name.trim();
+      if (!trimmed || categories.includes(trimmed)) return;
+
+      categories.push(trimmed);
+      if (supabaseClient && isAdminAuthenticated) {
+        await supabaseClient.from('categories').upsert({ name: trimmed, is_default: false });
+      } else {
+        saveLocalFallback();
+      }
+      renderCategoryUI();
+      document.getElementById('fCategory').value = trimmed;
+      updateLivePreview();
+      showToast(`'${trimmed}' 분류가 추가되었습니다.`);
+    }
+
+    async function removeCustomCategory(cat) {
+      if (DEFAULT_CATEGORIES.includes(cat)) return;
+      if (!confirm(`'${cat}' 분류를 목록에서 삭제하시겠습니까?`)) return;
+
+      categories = categories.filter(c => c !== cat);
+      if (supabaseClient && isAdminAuthenticated) {
+        await supabaseClient.from('categories').delete().eq('name', cat);
+      } else {
+        saveLocalFallback();
+      }
+      if (currentCategory === cat) currentCategory = 'ALL';
+      renderCategoryUI();
+      renderShowcase();
+      showToast(`'${cat}' 분류가 삭제되었습니다.`);
+    }
+
+    function switchView(view) {
+      const vShow = document.getElementById('viewShowcase');
+      const vAdm = document.getElementById('viewAdmin');
+      const bShow = document.getElementById('btnTabShowcase');
+      const bAdm = document.getElementById('btnTabAdmin');
+
+      if (view === 'showcase') {
+        vShow.classList.remove('hidden');
+        vAdm.classList.add('hidden');
+        bShow.className = "px-3 py-1.5 rounded-md text-xs font-semibold transition bg-blue-600 text-white shadow-sm";
+        bAdm.className = "px-3 py-1.5 rounded-md text-xs font-semibold transition text-slate-500 hover:text-slate-900";
+        renderShowcase();
+      } else {
+        if (!isAdminAuthenticated) {
+          openAdminEntry();
+          return;
+        }
+        vShow.classList.add('hidden');
+        vAdm.classList.remove('hidden');
+        bAdm.className = "px-3 py-1.5 rounded-md text-xs font-semibold transition bg-blue-600 text-white shadow-sm";
+        bShow.className = "px-3 py-1.5 rounded-md text-xs font-semibold transition text-slate-500 hover:text-slate-900";
+        renderAdminList();
+        renderAdminDetailThumbs();
+        populateFooterAdminForm();
+        renderBrandLogo();
+        syncSortSelectUI();
+        updateLivePreview();
+      }
+    }
+
+    function getFilteredProjects() {
+      const base = currentCategory === 'ALL' ? projects : projects.filter(p => p.category === currentCategory);
+      return getSortedProjectsList(base);
+    }
+
+    // ==================== 쇼케이스 렌더링 ====================
+    function filterCategory(cat) {
+      currentCategory = cat;
+      renderCategoryUI();
+      renderShowcase();
+    }
+
+    function renderShowcase() {
+      const isDark = currentTheme === 'dark';
+      const grid = document.getElementById('showcaseGrid');
+      const filtered = getFilteredProjects();
+
+      grid.innerHTML = filtered.map(p => {
+        const totalImgs = 1 + (Array.isArray(p.detailImgs) ? p.detailImgs.length : 0);
+        const displayTitle = (currentLang === 'en' && p.titleEn) ? p.titleEn : p.title;
+        const displaySummary = (currentLang === 'en' && p.summaryEn) ? p.summaryEn : (p.summary || '');
+        const cardCls = isDark
+          ? `masonry-item group bg-slate-900 border ${p.vault ? 'border-amber-500/50' : 'border-slate-800'} hover:border-blue-500 rounded-2xl overflow-hidden shadow-md cursor-pointer transition-all duration-300`
+          : `masonry-item group bg-white border ${p.vault ? 'border-amber-300' : 'border-slate-200'} hover:border-blue-500 rounded-2xl overflow-hidden shadow-sm hover:shadow-md cursor-pointer transition-all duration-300`;
+
+        return `
+          <div onclick="openDetailModalById('${p.id}')" class="${cardCls}">
+            <div class="relative overflow-hidden ${isDark ? 'bg-slate-950' : 'bg-slate-100'}">
+              <img src="${p.heroImg}" alt="${displayTitle}" loading="lazy" class="w-full h-auto object-cover transition duration-500 group-hover:scale-105" />
+              <div class="absolute top-3 left-3 flex flex-wrap gap-1.5">
+                <span class="px-2.5 py-0.5 rounded-md ${isDark ? 'bg-slate-900/90 text-slate-200 border-slate-700' : 'bg-white/95 text-slate-800 border-slate-200'} backdrop-blur text-[10px] font-bold border shadow-xs">${formatCategoryName(p.category)}</span>
+                ${p.vault ? '<span class="px-2 py-0.5 rounded-md bg-amber-500 text-[10px] font-extrabold text-white">PRIVATE</span>' : ''}
+              </div>
+              <div class="absolute bottom-2.5 right-2.5 px-2 py-0.5 rounded bg-slate-900/75 backdrop-blur text-[10px] font-semibold text-white">
+                🖼 ${totalImgs}
+              </div>
+            </div>
+            <div class="p-4 space-y-2">
+              <div class="flex items-center justify-between text-[11px] text-slate-500">
+                <span class="mono font-semibold text-blue-600">${p.id}</span>
+                <span class="truncate max-w-[65%] font-medium ${isDark ? 'text-slate-400' : 'text-slate-600'}">${p.client || 'DICONDESIGN R&D'}</span>
+              </div>
+              <h3 class="text-sm font-bold ${isDark ? 'text-white' : 'text-slate-900'} group-hover:text-blue-600 transition leading-snug">${displayTitle}</h3>
+              <p class="text-[11px] ${isDark ? 'text-slate-400' : 'text-slate-500'} line-clamp-2 leading-relaxed">${displaySummary}</p>
+              <div class="pt-2.5 border-t ${isDark ? 'border-slate-800' : 'border-slate-100'} flex items-center justify-between text-[11px]">
+                <span class="text-slate-500 truncate max-w-[70%]">${p.devCost ? t('cardCostPrefix') + p.devCost : ''}</span>
+                <span class="text-blue-600 font-bold group-hover:translate-x-0.5 transition">${t('cardMore')}</span>
+              </div>
+            </div>
+          </div>
+        `;
+      }).join('');
+    }
+
+    // ==================== 상세 모달 & 좌우 제품 페이지 전환 ====================
+    function openDetailModalById(id) {
+      const list = getFilteredProjects();
+      const idx = list.findIndex(item => item.id === id);
+      const p = idx !== -1 ? list[idx] : projects.find(item => item.id === id);
+      if (!p) return;
+
+      activeDetailProject = p;
+      const totalList = idx !== -1 ? list : getSortedProjectsList(projects);
+      const currentPos = totalList.findIndex(item => item.id === p.id);
+      document.getElementById('mProjectPosition').textContent = `${currentPos + 1} / ${totalList.length}`;
+
+      document.getElementById('mId').textContent = p.id;
+      document.getElementById('mCategory').textContent = formatCategoryName(p.category);
+      document.getElementById('mTitle').textContent = (currentLang === 'en' && p.titleEn) ? p.titleEn : p.title;
+      document.getElementById('mClient').textContent = p.client || "-";
+
+      const linkEl = document.getElementById('mClientLink');
+      const linkTextEl = document.getElementById('mClientLinkText');
+      const cleanUrl = normalizeUrl(p.clientUrl);
+      if (cleanUrl) {
+        linkEl.href = cleanUrl;
+        linkTextEl.textContent = cleanUrl;
+        linkEl.classList.remove('hidden');
+      } else {
+        linkEl.classList.add('hidden');
+      }
+
+      document.getElementById('mDevCost').textContent = p.devCost || "-";
+
+      document.getElementById('mSummary').textContent = (currentLang === 'en' && p.summaryEn) ? p.summaryEn : (p.summary || "-");
+      document.getElementById('mBackground').textContent = (currentLang === 'en' && p.backgroundEn) ? p.backgroundEn : (p.background || "-");
+      document.getElementById('mConceptCmf').textContent = (currentLang === 'en' && p.conceptCmfEn) ? p.conceptCmfEn : (p.conceptCmf || "-");
+      document.getElementById('mErgonomics').textContent = (currentLang === 'en' && p.ergonomicsEn) ? p.ergonomicsEn : (p.ergonomics || "-");
+      document.getElementById('mSustainability').textContent = (currentLang === 'en' && p.sustainabilityEn) ? p.sustainabilityEn : (p.sustainability || "-");
+
+      const allImages = [
+        { label: t('mainCutLabel'), src: p.heroImg },
+        ...((Array.isArray(p.detailImgs) ? p.detailImgs : []).map((src, i) => ({
+          label: `${t('detailCutPrefix')}${i + 1}`,
+          src
+        })))
+      ];
+
+      setModalActiveImage(allImages[0].src, 1, allImages.length);
+
+      const galleryBox = document.getElementById('mThumbGallery');
+      galleryBox.innerHTML = allImages.map((img, i) => `
+        <button type="button" onclick="setModalActiveImage('${img.src}', ${i + 1}, ${allImages.length})"
+          class="group relative aspect-square rounded-lg overflow-hidden bg-slate-100 border border-slate-300 hover:border-blue-500 focus:border-blue-500 transition">
+          <img src="${img.src}" class="w-full h-full object-cover group-hover:scale-105 transition" />
+          <span class="absolute bottom-0 inset-x-0 bg-slate-900/75 text-[9px] text-white py-0.5 text-center font-medium">${img.label}</span>
+        </button>
+      `).join('');
+
+      document.getElementById('inquiryFormBox').classList.add('hidden');
+      document.getElementById('detailModal').classList.remove('hidden');
+    }
+
+    function navigateProject(direction) {
+      if (!activeDetailProject) return;
+      const list = getFilteredProjects();
+      const targetList = list.length > 0 ? list : getSortedProjectsList(projects);
+      if (targetList.length <= 1) {
+        showToast(currentLang === 'en' ? "No other products in this category." : "현재 분류에 다른 제품이 없습니다.");
+        return;
+      }
+      const currentIndex = targetList.findIndex(item => item.id === activeDetailProject.id);
+      const nextIndex = (currentIndex + direction + targetList.length) % targetList.length;
+      openDetailModalById(targetList[nextIndex].id);
+    }
+
+    document.addEventListener('keydown', (e) => {
+      const modal = document.getElementById('detailModal');
+      if (modal.classList.contains('hidden')) return;
+      if (['INPUT', 'TEXTAREA'].includes(document.activeElement.tagName)) return;
+
+      if (e.key === 'ArrowLeft') {
+        e.preventDefault();
+        navigateProject(-1);
+      } else if (e.key === 'ArrowRight') {
+        e.preventDefault();
+        navigateProject(1);
+      } else if (e.key === 'Escape') {
+        closeDetailModal();
+      }
+    });
+
+    let touchStartX = 0;
+    document.getElementById('modalSwipeArea').addEventListener('touchstart', (e) => {
+      touchStartX = e.changedTouches[0].screenX;
+    }, { passive: true });
+
+    document.getElementById('modalSwipeArea').addEventListener('touchend', (e) => {
+      const diffX = e.changedTouches[0].screenX - touchStartX;
+      if (Math.abs(diffX) > 65) {
+        navigateProject(diffX > 0 ? -1 : 1);
+      }
+    }, { passive: true });
+
+    function setModalActiveImage(src, index, total) {
+      document.getElementById('mMainImg').src = src;
+      document.getElementById('mImgCounter').textContent = `${index} / ${total}`;
+    }
+
+    function closeDetailModal() {
+      document.getElementById('detailModal').classList.add('hidden');
+    }
+
+    function toggleInquiryBox() {
+      document.getElementById('inquiryFormBox').classList.toggle('hidden');
+    }
+
+    async function submitInquiry() {
+      const company = document.getElementById('inqCompany').value.trim();
+      const name = document.getElementById('inqName').value.trim();
+      const email = document.getElementById('inqEmail').value.trim();
+      const phone = document.getElementById('inqPhone').value.trim();
+      const msg = document.getElementById('inqMsg').value.trim();
+
+      if (!company || !name || !email || !phone || !msg) {
+        alert(currentLang === 'en'
+          ? "Please fill in all required fields."
+          : "회사명, 담당자 성함, 이메일, 연락처, 문의 내용을 모두 입력해 주세요.");
+        return;
+      }
+
+      const projTitle = activeDetailProject ? activeDetailProject.title : "DICONDESIGN Portfolio Inquiry";
+      const projId = activeDetailProject ? activeDetailProject.id : "";
+
+      if (supabaseClient) {
+        await supabaseClient.from('inquiries').insert({
+          company,
+          name,
+          email,
+          phone,
+          project: projTitle,
+          msg
+        });
+      } else {
+        leads.unshift({
+          company,
+          name,
+          email,
+          phone,
+          project: projTitle,
+          msg,
+          date: new Date().toISOString().slice(0, 10)
+        });
+        saveLocalFallback();
+      }
+
+      const plainBody =
+        `■ Project: ${projTitle} (${projId})\n` +
+        `■ Client / Company: ${company}\n` +
+        `■ Contact Name: ${name}\n` +
+        `■ Reply Email: ${email}\n` +
+        `■ Phone: ${phone}\n\n` +
+        `[Inquiry Details]\n${msg}`;
+
+      if (navigator.clipboard && navigator.clipboard.writeText) {
+        try { await navigator.clipboard.writeText(plainBody); } catch (e) {}
+      }
+
+      const subject = encodeURIComponent(`[DICONDESIGN Inquiry] ${company} (${name}) - ${projTitle}`);
+      const body = encodeURIComponent(plainBody);
+      window.location.href = `mailto:dicondesign@naver.com?subject=${subject}&body=${body}`;
+
+      document.getElementById('inqCompany').value = '';
+      document.getElementById('inqName').value = '';
+      document.getElementById('inqEmail').value = '';
+      document.getElementById('inqPhone').value = '';
+      document.getElementById('inqMsg').value = '';
+      document.getElementById('inquiryFormBox').classList.add('hidden');
+      showToast(currentLang === 'en'
+        ? "Inquiry saved & copied to clipboard. Opening email to dicondesign@naver.com."
+        : "문의가 접수되었으며 내용이 복사되었습니다. dicondesign@naver.com 메일 창이 열립니다.");
+    }
+
+    async function openLeadsModal() {
+      if (!isAdminAuthenticated) return;
+      if (supabaseClient) await loadAllDataFromCloud();
+      const list = document.getElementById('leadsList');
+      if (!leads.length) {
+        list.innerHTML = `<div class="text-center text-xs text-slate-400 py-8">접수된 문의 내역이 아직 없습니다.</div>`;
+      } else {
+        list.innerHTML = leads.map(l => `
+          <div class="bg-slate-50 border border-slate-200 rounded-xl p-3.5 space-y-1">
+            <div class="flex items-center justify-between">
+              <span class="text-xs font-bold text-slate-900">${l.company} <span class="font-normal text-slate-500">(${l.name || ''})</span></span>
+              <span class="text-[10px] text-slate-400">${l.date}</span>
+            </div>
+            <div class="text-[11px] text-blue-600 font-medium">${l.email || ''} · ${l.phone || ''}</div>
+            <div class="text-[11px] text-slate-700 font-semibold">문의 프로젝트: ${l.project}</div>
+            <p class="text-xs text-slate-600 pt-1 whitespace-pre-line">${l.msg}</p>
+          </div>
+        `).join('');
+      }
+      document.getElementById('leadsModal').classList.remove('hidden');
+    }
+
+    // ==================== 이미지 압축 & 업로드 ====================
+    function compressImageFile(file, maxDim = 1400, quality = 0.84) {
+      return new Promise((resolve) => {
+        const reader = new FileReader();
+        reader.onload = (evt) => {
+          const img = new Image();
+          img.onload = () => {
+            let w = img.width;
+            let h = img.height;
+            if (w > maxDim || h > maxDim) {
+              if (w > h) {
+                h = Math.round((h * maxDim) / w);
+                w = maxDim;
+              } else {
+                w = Math.round((w * maxDim) / h);
+                h = maxDim;
+              }
+            }
+            const canvas = document.createElement('canvas');
+            canvas.width = w;
+            canvas.height = h;
+            const ctx = canvas.getContext('2d');
+            ctx.drawImage(img, 0, 0, w, h);
+            resolve(canvas.toDataURL('image/webp', quality));
+          };
+          img.src = evt.target.result;
+        };
+        reader.readAsDataURL(file);
+      });
+    }
+
+    function dataUrlToBlob(dataUrl) {
+      const arr = dataUrl.split(',');
+      const mime = arr[0].match(/:(.*?);/)[1];
+      const bstr = atob(arr[1]);
+      let n = bstr.length;
+      const u8arr = new Uint8Array(n);
+      while (n--) u8arr[n] = bstr.charCodeAt(n);
+      return new Blob([u8arr], { type: mime });
+    }
+
+    async function uploadAssetIfCloud(dataUrl, prefix = "img") {
+      if (!supabaseClient || !isAdminAuthenticated || !dataUrl.startsWith('data:image/')) {
+        return dataUrl;
+      }
+      try {
+        const blob = dataUrlToBlob(dataUrl);
+        const fileName = `${prefix}_${Date.now()}_${Math.random().toString(36).slice(2, 7)}.webp`;
+        const { error } = await supabaseClient.storage
+          .from(STORAGE_BUCKET)
+          .upload(fileName, blob, { contentType: 'image/webp', upsert: true });
+        if (error) return dataUrl;
+        const { data: pub } = supabaseClient.storage.from(STORAGE_BUCKET).getPublicUrl(fileName);
+        return pub.publicUrl;
+      } catch (e) {
+        return dataUrl;
+      }
+    }
+
+    function handleDragOver(e) { e.preventDefault(); }
+
+    async function handleDrop(e, slot) {
+      e.preventDefault();
+      const files = Array.from(e.dataTransfer.files || []);
+      if (!files.length) return;
+      if (slot === 'hero') {
+        uploadedHeroData = await compressImageFile(files[0]);
+        const img = document.getElementById('previewHeroImg');
+        img.src = uploadedHeroData;
+        img.classList.remove('hidden');
+        document.getElementById('placeholderHero').classList.add('hidden');
+        updateLivePreview();
+        showToast("대표 이미지가 로드되었습니다.");
+      } else {
+        await addDetailFiles(files);
+      }
+    }
+
+    async function handleFileSelect(e, slot) {
+      const files = Array.from(e.target.files || []);
+      if (!files.length) return;
+      if (slot === 'hero') {
+        uploadedHeroData = await compressImageFile(files[0]);
+        const img = document.getElementById('previewHeroImg');
+        img.src = uploadedHeroData;
+        img.classList.remove('hidden');
+        document.getElementById('placeholderHero').classList.add('hidden');
+        updateLivePreview();
+        showToast("대표 이미지가 로드되었습니다.");
+      } else {
+        await addDetailFiles(files);
+      }
+    }
+
+    async function addDetailFiles(files) {
+      const remaining = 6 - uploadedDetailList.length;
+      if (remaining <= 0) {
+        alert("다각도 및 디테일 컷은 최대 6장까지 등록할 수 있습니다.");
+        return;
+      }
+      const slice = files.slice(0, remaining);
+      for (const file of slice) {
+        const compressed = await compressImageFile(file);
+        uploadedDetailList.push(compressed);
+      }
+      renderAdminDetailThumbs();
+      updateLivePreview();
+      showToast(`다각도·디테일 컷 ${slice.length}장이 추가되었습니다.`);
+    }
+
+    function removeDetailThumb(idx) {
+      uploadedDetailList.splice(idx, 1);
+      renderAdminDetailThumbs();
+      updateLivePreview();
+    }
+
+    function clearDetailImages() {
+      uploadedDetailList = [];
+      renderAdminDetailThumbs();
+      updateLivePreview();
+    }
+
+    function renderAdminDetailThumbs() {
+      const box = document.getElementById('detailThumbGrid');
+      box.innerHTML = uploadedDetailList.map((src, idx) => `
+        <div class="relative aspect-square rounded-lg overflow-hidden bg-slate-100 border border-slate-300 group">
+          <img src="${src}" class="w-full h-full object-cover" />
+          <span class="absolute top-1 left-1 px-1.5 py-0.2 rounded bg-slate-900/75 text-[9px] text-white font-mono">#${idx + 1}</span>
+          <button type="button" onclick="removeDetailThumb(${idx})" class="absolute top-1 right-1 w-4 h-4 rounded-full bg-rose-600 text-white text-[10px] flex items-center justify-center">✕</button>
+        </div>
+      `).join('');
+    }
+
+    // ==================== 무오류 하이브리드 파싱 엔진 (JSON + 잘린 JSON + 일반 텍스트 통합) ====================
+    function loadJsonFileToBox(e) {
+      const file = e.target.files[0];
+      if (!file) return;
+      const reader = new FileReader();
+      reader.onload = function(evt) {
+        document.getElementById('rawJsonInput').value = evt.target.result;
+        parseAndPopulateForm();
+      };
+      reader.readAsText(file, "UTF-8");
+      e.target.value = "";
+    }
+
+    function fillSampleJson() {
+      const sampleText = `제품명: IROAD Air Purifier iair pro
+영문 제품명: IROAD Air Purifier iair pro
+분류: 소형가전
+Client: (주)아이로드모빌리티
+Client 사이트 주소: https://www.iroad.kr
+디자인 개발비용: 2,200만 원
+
+1. 상품 개요 (요약)
+차량 및 데스크 환경에 최적화된 초저소음 H13 헤파 공기청정기입니다. 듀얼 터보 블로워와 실시간 레이저 미세먼지 센서를 결합해 컴팩트한 바디에서도 강력한 청정 효율을 구현했습니다.
+
+2. 기획 배경 및 개발 목적
+기존 소형 공기청정기의 높은 풍절음과 좁은 흡입 면적 문제를 해결하고, 직관적인 무드 LED 공기질 인디케이터로 사용자 시인성을 높이기 위해 개발되었습니다.
+
+3. 디자인 콘셉트 및 차별성
+심리스 원통형 알루미늄 아노다이징 바디와 상단 원형 배출구, 측면 입체 흡입구를 적용해 공기역학적 유로와 미니멀 오브제 감성을 동시에 구현했습니다.
+
+4. 사용성 및 인간공학적 배려
+상단 정전식 원터치 인터페이스와 마그네틱 하단 필터 커버를 적용해 필터 교체 및 야간 운전 조작 편의성을 극대화했습니다.
+
+5. 친환경성 및 지속가능성
+상단 원형 배출구와 측면 입체 흡입구를 통한 공기역학적 유로 설계로 팬 부하를 줄여 저전력·고효율 정화를 구현했으며, 분리 배출이 용이한 단일 계열 폴리머 소재 적용 및 교체형 필터 시스템을 통해 제품 수명 주기를 연장했습니다.`;
+      document.getElementById('rawJsonInput').value = sampleText;
+      parseAndPopulateForm();
+    }
+
+    function flattenObjectToText(val) {
+      if (val === null || val === undefined) return "";
+      if (typeof val === "string" || typeof val === "number" || typeof val === "boolean") {
+        return String(val).trim();
+      }
+      if (Array.isArray(val)) {
+        return val.map(v => flattenObjectToText(v)).filter(Boolean).join("\n");
+      }
+      if (typeof val === "object") {
+        const parts = [];
+        for (const [k, v] of Object.entries(val)) {
+          if (k.toLowerCase().includes("cost_reduction")) continue;
+          const inner = flattenObjectToText(v);
+          if (inner) {
+            const cleanKey = k.replace(/^\d+[_.\s-]*/, "");
+            const genericKeys = ["summary", "description", "content", "text", "overview", "details", "main", "eco", "value"];
+            if (genericKeys.includes(cleanKey.toLowerCase())) {
+              parts.push(inner);
+            } else {
+              parts.push(`${cleanKey}: ${inner}`);
+            }
+          }
+        }
+        return parts.join("\n");
+      }
+      return "";
+    }
+
+    function normalizeKeyName(k) {
+      return String(k).toLowerCase().replace(/^\d+[_.\s-]*/, "").replace(/[^a-z0-9가-힣]/g, "");
+    }
+
+    function findValueByKeys(obj, candidateKeys, excludeSubstrings = []) {
+      if (!obj || typeof obj !== "object") return "";
+      const normCandidates = candidateKeys.map(normalizeKeyName);
+      const normExcludes = excludeSubstrings.map(normalizeKeyName);
+
+      function isExcluded(nk) {
+        return normExcludes.some(ex => ex && nk.includes(ex));
+      }
+
+      for (const [k, v] of Object.entries(obj)) {
+        const nk = normalizeKeyName(k);
+        if (!isExcluded(nk) && normCandidates.includes(nk)) {
+          return flattenObjectToText(v);
+        }
+      }
+      for (const [k, v] of Object.entries(obj)) {
+        const nk = normalizeKeyName(k);
+        if (!isExcluded(nk) && normCandidates.some(cand => nk.includes(cand) || (nk.length >= 3 && cand.includes(nk)))) {
+          return flattenObjectToText(v);
+        }
+      }
+      for (const v of Object.values(obj)) {
+        if (v && typeof v === "object" && !Array.isArray(v)) {
+          const found = findValueByKeys(v, candidateKeys, excludeSubstrings);
+          if (found) return found;
+        }
+      }
+      return "";
+    }
+
+    // 키-값 쌍 기반 느슨한 JSON 추출기 (중괄호/쉼표가 일부 깨진 JSON 복구용)
+    function extractBrokenJsonPairs(raw) {
+      const obj = {};
+      const pairRegex = /"([^"\n]+)"\s*:\s*"((?:\\.|[^"\\])*)"/g;
+      let match;
+      while ((match = pairRegex.exec(raw)) !== null) {
+        const key = match[1].trim();
+        const val = match[2]
+          .replace(/\\n/g, "\n")
+          .replace(/\\"/g, '"')
+          .replace(/\\\\/g, "\\")
+          .trim();
+        if (key && val) {
+          obj[key] = obj[key] ? `${obj[key]}\n${val}` : val;
+        }
+      }
+      return obj;
+    }
+
+    function mapObjectToSpec(data) {
+      return {
+        id: findValueByKeys(data, ["id", "project_id", "code", "model_no"]),
+        title: findValueByKeys(data, ["title", "product_name", "productname", "name", "project_name", "제품명"], ["en", "english"]),
+        titleEn: findValueByKeys(data, ["title_en", "product_name_en", "english_title", "englishtitle"]),
+        category: findValueByKeys(data, ["category", "type", "카테고리", "분류"]),
+        client: findValueByKeys(data, ["client", "customer", "company", "클라이언트", "발주처"], ["url", "site", "website"]),
+        clientUrl: findValueByKeys(data, ["client_url", "clienturl", "website", "url", "homepage", "사이트주소"]),
+        devCost: findValueByKeys(data, ["design_cost", "dev_cost", "devcost", "fee", "개발비용", "디자인개발비용"]),
+        summary: findValueByKeys(data, ["summary", "product_overview", "overview", "상품개요", "제품개요"]),
+        background: findValueByKeys(data, ["background", "planning_background", "development_purpose", "purpose", "pain_point", "painpoint", "기획배경", "개발목적"]),
+        conceptCmf: findValueByKeys(data, ["conceptcmf", "design_concept", "concept", "cmf", "differentiation", "디자인콘셉트", "디자인컨셉"]),
+        ergonomics: findValueByKeys(data, ["ergonomics", "usability_ergonomics", "usability", "ui_ux", "safety", "parting", "사용성", "인간공학"]),
+        sustainability: findValueByKeys(data, ["sustainability", "economy_and_sustainability", "economics_sustainability", "energy_efficiency_and_sustainability", "modular_design", "eco", "친환경성", "지속가능성"])
+      };
+    }
+
+    function hasAnySpecField(spec) {
+      return Boolean(
+        spec.title || spec.titleEn || spec.summary || spec.background ||
+        spec.conceptCmf || spec.ergonomics || spec.sustainability
+      );
+    }
+
+    // 일반 텍스트(.txt, .md, 채팅창 복사글) 파싱 전용 함수
+    function parsePlainTextSpec(raw) {
+      const result = {
+        id: "", title: "", titleEn: "", category: "", client: "", clientUrl: "", devCost: "",
+        summary: "", background: "", conceptCmf: "", ergonomics: "", sustainability: ""
+      };
+
+      const lines = raw.replace(/\r\n/g, "\n").split("\n");
+      let currentSection = "";
+      const sectionBuffers = {
+        summary: [],
+        background: [],
+        conceptCmf: [],
+        ergonomics: [],
+        sustainability: []
+      };
+
+      const headerMatchers = [
+        { key: "summary", regex: /^(?:[#*\-\s]*)(?:1[.)\s-]+)?(?:상품\s*개요|제품\s*개요|개요|요약|product\s*overview|overview|summary)(?:\s*\([^)]*\))?\s*[:：-]?\s*(.*)$/i },
+        { key: "background", regex: /^(?:[#*\-\s]*)(?:2[.)\s-]+)?(?:기획\s*배경|개발\s*목적|배경\s*및\s*목적|배경|pain\s*point|planning\s*background|background)(?:\s*\([^)]*\))?\s*[:：-]?\s*(.*)$/i },
+        { key: "conceptCmf", regex: /^(?:[#*\-\s]*)(?:3[.)\s-]+)?(?:디자인\s*콘셉트|디자인\s*컨셉|콘셉트\s*및\s*차별성|차별성|design\s*concept|concept|cmf)(?:\s*\([^)]*\))?\s*[:：-]?\s*(.*)$/i },
+        { key: "ergonomics", regex: /^(?:[#*\-\s]*)(?:4[.)\s-]+)?(?:사용성|인간공학|인터페이스|ui\s*\/?\s*ux|usability|ergonomics)(?:\s*\([^)]*\))?\s*[:：-]?\s*(.*)$/i },
+        { key: "sustainability", regex: /^(?:[#*\-\s]*)(?:5[.)\s-]+)?(?:친환경성|지속가능성|경제성\s*및\s*친환경성|친환경|sustainability|eco-friendliness|energy\s*efficiency)(?:\s*\([^)]*\))?\s*[:：-]?\s*(.*)$/i }
+      ];
+
+      const metaMatchers = [
+        { field: "titleEn", regex: /^(?:[#*\-\s]*)(?:영문\s*제품명|english\s*title|product\s*name\s*en|title\s*en)\s*[:：-]\s*(.+)$/i },
+        { field: "title", regex: /^(?:[#*\-\s]*)(?:제품명|상품명|프로젝트명|product\s*name|product\s*title|title)\s*[:：-]\s*(.+)$/i },
+        { field: "category", regex: /^(?:[#*\-\s]*)(?:분류|카테고리|category)\s*[:：-]\s*(.+)$/i },
+        { field: "clientUrl", regex: /^(?:[#*\-\s]*)(?:client\s*사이트|클라이언트\s*사이트|사이트\s*주소|홈페이지|website|client\s*url|url)\s*[:：-]\s*(.+)$/i },
+        { field: "client", regex: /^(?:[#*\-\s]*)(?:client|클라이언트|발주처|고객사)\s*[:：-]\s*(.+)$/i },
+        { field: "devCost", regex: /^(?:[#*\-\s]*)(?:디자인\s*개발비용|개발비용|개발비|design\s*cost|dev\s*cost|fee)\s*[:：-]\s*(.+)$/i }
+      ];
+
+      for (let rawLine of lines) {
+        const line = rawLine.trim();
+        if (!line) {
+          if (currentSection && sectionBuffers[currentSection].length > 0) {
+            sectionBuffers[currentSection].push("");
+          }
+          continue;
+        }
+
+        // 1) 메타 필드 체크 (제품명, Client, 개발비용 등)
+        let matchedMeta = false;
+        for (const m of metaMatchers) {
+          const match = line.match(m.regex);
+          if (match && match[1]) {
+            result[m.field] = match[1].replace(/\*+/g, "").trim();
+            matchedMeta = true;
+            currentSection = "";
+            break;
+          }
+        }
+        if (matchedMeta) continue;
+
+        // 2) 5대 섹션 헤더 체크
+        let matchedHeader = false;
+        for (const h of headerMatchers) {
+          const match = line.match(h.regex);
+          if (match) {
+            currentSection = h.key;
+            const inlineContent = (match[1] || "").replace(/\*+/g, "").trim();
+            if (inlineContent) {
+              sectionBuffers[currentSection].push(inlineContent);
+            }
+            matchedHeader = true;
+            break;
+          }
+        }
+        if (matchedHeader) continue;
+
+        // 3) 현재 활성화된 섹션 본문 누적
+        if (currentSection) {
+          sectionBuffers[currentSection].push(line.replace(/^\*\*|\*\*$/g, ""));
+        } else if (!result.title && line.length <= 80 && !line.startsWith("{") && !line.startsWith("[") && !line.startsWith('"')) {
+          result.title = line.replace(/^[#*\s]+|[#*\s]+$/g, "");
+        }
+      }
+
+      for (const k of Object.keys(sectionBuffers)) {
+        result[k] = sectionBuffers[k].join("\n").replace(/\n{3,}/g, "\n\n").trim();
+      }
+
+      // 4) 라벨이나 번호가 전혀 없는 통문장(단일 단락)인 경우 상품 개요(summary)로 자동 배치
+      if (!hasAnySpecField(result) && raw.trim().length > 0) {
+        const cleanRaw = raw.trim();
+        const firstLineEnd = cleanRaw.indexOf("\n");
+        if (firstLineEnd > 0 && firstLineEnd <= 70) {
+          result.title = cleanRaw.slice(0, firstLineEnd).replace(/^[#*\s]+|[#*\s]+$/g, "");
+          result.summary = cleanRaw.slice(firstLineEnd + 1).trim();
+        } else {
+          result.summary = cleanRaw;
+        }
+      }
+
+      return result;
+    }
+
+    function parseAndPopulateForm() {
+      const raw = document.getElementById('rawJsonInput').value.trim();
+      const hintEl = document.getElementById('parseResultHint');
+      if (!raw) {
+        showToast("⚠️ 붙여넣을 JSON 또는 텍스트 내용을 먼저 입력해 주세요.");
+        return;
+      }
+
+      let extracted = {
+        id: "", title: "", titleEn: "", category: "", client: "", clientUrl: "", devCost: "",
+        summary: "", background: "", conceptCmf: "", ergonomics: "", sustainability: ""
+      };
+      let parseMode = "TEXT";
+
+      // 1단계: 정상 JSON 파싱 시도
+      let jsonSuccess = false;
+      try {
+        let cleaned = raw.replace(/```json/gi, '').replace(/```/g, '').trim();
+        const firstBrace = cleaned.indexOf('{');
+        const lastBrace = cleaned.lastIndexOf('}');
+        if (firstBrace !== -1 && lastBrace !== -1 && lastBrace > firstBrace) {
+          const jsonCandidate = cleaned.slice(firstBrace, lastBrace + 1);
+          // 후행 쉼표 제거 및 줄바꿈 보정
+          const sanitizedJson = jsonCandidate.replace(/,\s*([}\]])/g, '$1');
+          const data = JSON.parse(sanitizedJson);
+          extracted = mapObjectToSpec(data);
+          if (hasAnySpecField(extracted)) {
+            jsonSuccess = true;
+            parseMode = "JSON";
+          }
+        }
+      } catch (e) {
+        jsonSuccess = false;
+      }
+
+      // 2단계: 중괄호가 잘렸거나 쉼표 오류가 있는 깨진 JSON 키-값 복구 시도
+      if (!jsonSuccess && /"[^"]+"\s*:\s*"/.test(raw)) {
+        const brokenPairs = extractBrokenJsonPairs(raw);
+        const recovered = mapObjectToSpec(brokenPairs);
+        if (hasAnySpecField(recovered)) {
+          extracted = recovered;
+          jsonSuccess = true;
+          parseMode = "RECOVERED_JSON";
+        }
+      }
+
+      // 3단계: 일반 텍스트(.txt, .md, 채팅창 복사글) 파싱
+      if (!jsonSuccess) {
+        extracted = parsePlainTextSpec(raw);
+        parseMode = "TEXT";
+      }
+
+      let filledCount = 0;
+      if (extracted.id) { document.getElementById('editingProjectId').textContent = extracted.id; filledCount++; }
+      if (extracted.title) { document.getElementById('fTitle').value = extracted.title; filledCount++; }
+      if (extracted.titleEn) { document.getElementById('fTitleEn').value = extracted.titleEn; filledCount++; }
+
+      if (extracted.category) {
+        if (!categories.includes(extracted.category)) {
+          categories.push(extracted.category);
+          renderCategoryUI();
+        }
+        document.getElementById('fCategory').value = extracted.category;
+        filledCount++;
+      }
+      if (extracted.client) { document.getElementById('fClient').value = extracted.client; filledCount++; }
+      if (extracted.clientUrl) { document.getElementById('fClientUrl').value = extracted.clientUrl; filledCount++; }
+      if (extracted.devCost) { document.getElementById('fDevCost').value = extracted.devCost; filledCount++; }
+
+      if (extracted.summary) { document.getElementById('fSummary').value = extracted.summary; filledCount++; }
+      if (extracted.background) { document.getElementById('fBackground').value = extracted.background; filledCount++; }
+      if (extracted.conceptCmf) { document.getElementById('fConceptCmf').value = extracted.conceptCmf; filledCount++; }
+      if (extracted.ergonomics) { document.getElementById('fErgonomics').value = extracted.ergonomics; filledCount++; }
+      if (extracted.sustainability) { document.getElementById('fSustainability').value = extracted.sustainability; filledCount++; }
+
+      updateLivePreview();
+
+      const modeLabel = parseMode === "JSON"
+        ? "JSON 형식"
+        : (parseMode === "RECOVERED_JSON" ? "부분 JSON 복구 모드" : "일반 텍스트 모드");
+
+      if (hintEl) {
+        hintEl.textContent = `✅ [${modeLabel}] 총 ${filledCount}개 항목이 아래 폼에 자동 입력되었습니다.`;
+        hintEl.className = "text-[11px] font-semibold text-emerald-600";
+      }
+      showToast(`✅ ${modeLabel}로 ${filledCount}개 항목이 폼에 채워졌습니다!`);
+    }
+
+    function updateLivePreview() {
+      const isDark = currentTheme === 'dark';
+      const title = document.getElementById('fTitle').value || "신제품 콘셉트명 미입력";
+      const category = document.getElementById('fCategory').value || "모빌리티/기타";
+      const client = document.getElementById('fClient').value || "Client 미입력";
+      const clientUrl = document.getElementById('fClientUrl').value.trim();
+      const devCost = document.getElementById('fDevCost').value || "디자인 개발비용 미입력";
+      const summary = document.getElementById('fSummary').value || "1. 상품 개요 (요약)";
+      const imgSrc = uploadedHeroData || makeSvgPlaceholder(title.slice(0, 18), "DICONDESIGN PREVIEW", "#2563eb");
+
+      document.getElementById('liveCardPreview').innerHTML = `
+        <div class="${isDark ? 'bg-slate-950 border-slate-800' : 'bg-white border-slate-200'} border rounded-xl overflow-hidden">
+          <div class="relative aspect-square bg-slate-100 overflow-hidden">
+            <img src="${imgSrc}" class="w-full h-full object-cover" />
+            <span class="absolute top-3 left-3 px-2.5 py-0.5 rounded bg-white/95 text-[10px] font-bold text-slate-800 border border-slate-200">${category}</span>
+            <span class="absolute bottom-2.5 right-2.5 px-2 py-0.5 rounded bg-slate-900/75 text-[10px] text-white">🖼 ${1 + uploadedDetailList.length}</span>
+          </div>
+          <div class="p-4 space-y-2">
+            <div class="flex justify-between text-[11px] text-slate-500">
+              <span class="mono font-semibold text-blue-600">PREVIEW</span>
+              <span class="font-medium">${client} ${clientUrl ? '🔗' : ''}</span>
+            </div>
+            <div class="text-sm font-bold ${isDark ? 'text-white' : 'text-slate-900'}">${title}</div>
+            <div class="text-[11px] text-slate-500 line-clamp-2">${summary}</div>
+            <div class="text-[11px] text-blue-600 font-semibold pt-2 border-t ${isDark ? 'border-slate-800' : 'border-slate-100'}">개발비용: ${devCost}</div>
+          </div>
+        </div>
+      `;
+    }
+
+    async function publishProject(isVault) {
+      if (!isAdminAuthenticated) return;
+      const title = document.getElementById('fTitle').value.trim();
+      if (!title) {
+        alert("제품명(Product Title)을 입력해 주세요.");
+        return;
+      }
+
+      const btnPub = document.getElementById('btnPublishPublic');
+      const btnVlt = document.getElementById('btnPublishVault');
+      btnPub.disabled = true;
+      btnVlt.disabled = true;
+      showToast(currentEditingId ? "수정 사항 반영 및 저장 중..." : "이미지 최적화 및 저장 중...");
+
+      try {
+        const isEditMode = Boolean(currentEditingId);
+        const existingProj = isEditMode ? projects.find(item => item.id === currentEditingId) : null;
+        const targetId = isEditMode
+          ? currentEditingId
+          : ("PRD-" + new Date().getFullYear() + "-" + String(Date.now()).slice(-4));
+        const targetCreatedAt = (existingProj && existingProj.createdAt)
+          ? existingProj.createdAt
+          : new Date().toISOString();
+
+        const rawHero = uploadedHeroData || makeSvgPlaceholder(title.slice(0, 18), "DICONDESIGN", "#2563eb");
+        const finalHeroUrl = await uploadAssetIfCloud(rawHero, `${targetId}_hero`);
+
+        const finalDetailUrls = [];
+        for (let i = 0; i < uploadedDetailList.length; i++) {
+          const url = await uploadAssetIfCloud(uploadedDetailList[i], `${targetId}_detail_${i + 1}`);
+          finalDetailUrls.push(url);
+        }
+
+        const projObj = {
+          id: targetId,
+          createdAt: targetCreatedAt,
+          title,
+          titleEn: document.getElementById('fTitleEn').value.trim(),
+          category: document.getElementById('fCategory').value,
+          client: document.getElementById('fClient').value.trim() || "DICONDESIGN R&D",
+          clientUrl: normalizeUrl(document.getElementById('fClientUrl').value),
+          devCost: document.getElementById('fDevCost').value.trim() || "별도 협의",
+          summary: document.getElementById('fSummary').value.trim() || "-",
+          summaryEn: document.getElementById('fSummaryEn').value.trim(),
+          background: document.getElementById('fBackground').value.trim() || "-",
+          backgroundEn: document.getElementById('fBackgroundEn').value.trim(),
+          conceptCmf: document.getElementById('fConceptCmf').value.trim() || "-",
+          conceptCmfEn: document.getElementById('fConceptCmfEn').value.trim(),
+          ergonomics: document.getElementById('fErgonomics').value.trim() || "-",
+          ergonomicsEn: document.getElementById('fErgonomicsEn').value.trim(),
+          sustainability: document.getElementById('fSustainability').value.trim() || "-",
+          sustainabilityEn: document.getElementById('fSustainabilityEn').value.trim(),
+          vault: isVault,
+          heroImg: finalHeroUrl,
+          detailImgs: finalDetailUrls
+        };
+
+        if (supabaseClient) {
+          const { error } = await supabaseClient.from('projects').upsert({
+            id: projObj.id,
+            title: projObj.title,
+            title_en: projObj.titleEn,
+            category: projObj.category,
+            client: projObj.client,
+            client_url: projObj.clientUrl,
+            dev_cost: projObj.devCost,
+            summary: projObj.summary,
+            summary_en: projObj.summaryEn,
+            background: projObj.background,
+            background_en: projObj.backgroundEn,
+            concept_cmf: projObj.conceptCmf,
+            concept_cmf_en: projObj.conceptCmfEn,
+            ergonomics: projObj.ergonomics,
+            ergonomics_en: projObj.ergonomicsEn,
+            sustainability: projObj.sustainability,
+            sustainability_en: projObj.sustainabilityEn,
+            vault: projObj.vault,
+            hero_img: projObj.heroImg,
+            detail_imgs: projObj.detailImgs
+          });
+          if (error) {
+            alert("DB 저장 오류: " + error.message);
+            return;
+          }
+          await loadAllDataFromCloud();
+        } else {
+          if (isEditMode) {
+            const idx = projects.findIndex(item => item.id === targetId);
+            if (idx !== -1) {
+              projects[idx] = projObj;
+            } else {
+              projects.push(projObj);
+            }
+          } else {
+            projects.push(projObj);
+          }
+          saveLocalFallback();
+        }
+
+        resetAdminForm();
+        renderAdminList();
+        showToast(isEditMode
+          ? (isVault ? "🔒 수정 내용이 비공개(Vault) 상태로 저장되었습니다." : "✅ 수정 내용이 공개 쇼케이스에 반영되었습니다!")
+          : (isVault ? "🔒 비공개(Vault) 프로젝트로 저장되었습니다!" : "🚀 DICONDESIGN 쇼케이스에 공개 발행되었습니다!"));
+        switchView('showcase');
+      } finally {
+        btnPub.disabled = false;
+        btnVlt.disabled = false;
+      }
+    }
+
+    function editProject(id) {
+      if (!isAdminAuthenticated) return;
+      const p = projects.find(item => item.id === id);
+      if (!p) return;
+
+      currentEditingId = p.id;
+      document.getElementById('editingProjectId').textContent = `수정 중: ${p.id}`;
+      document.getElementById('editingModeBadge').classList.remove('hidden');
+      document.getElementById('btnCancelEdit').classList.remove('hidden');
+
+      document.getElementById('btnPublishVault').textContent = "🔒 비공개(Vault)로 수정 저장";
+      document.getElementById('btnPublishPublic').textContent = "🚀 수정 내용 공개 발행";
+
+      if (p.category && !categories.includes(p.category)) {
+        categories.push(p.category);
+        renderCategoryUI();
+      }
+
+      document.getElementById('fTitle').value = p.title || "";
+      document.getElementById('fTitleEn').value = p.titleEn || "";
+      document.getElementById('fCategory').value = p.category || categories[0];
+      document.getElementById('fClient').value = p.client || "";
+      document.getElementById('fClientUrl').value = p.clientUrl || "";
+      document.getElementById('fDevCost').value = p.devCost || "";
+
+      document.getElementById('fSummary').value = p.summary || "";
+      document.getElementById('fBackground').value = p.background || "";
+      document.getElementById('fConceptCmf').value = p.conceptCmf || "";
+      document.getElementById('fErgonomics').value = p.ergonomics || "";
+      document.getElementById('fSustainability').value = p.sustainability || "";
+
+      document.getElementById('fSummaryEn').value = p.summaryEn || "";
+      document.getElementById('fBackgroundEn').value = p.backgroundEn || "";
+      document.getElementById('fConceptCmfEn').value = p.conceptCmfEn || "";
+      document.getElementById('fErgonomicsEn').value = p.ergonomicsEn || "";
+      document.getElementById('fSustainabilityEn').value = p.sustainabilityEn || "";
+
+      uploadedHeroData = p.heroImg || "";
+      if (uploadedHeroData) {
+        const img = document.getElementById('previewHeroImg');
+        img.src = uploadedHeroData;
+        img.classList.remove('hidden');
+        document.getElementById('placeholderHero').classList.add('hidden');
+      } else {
+        document.getElementById('previewHeroImg').classList.add('hidden');
+        document.getElementById('placeholderHero').classList.remove('hidden');
+      }
+
+      uploadedDetailList = Array.isArray(p.detailImgs) ? [...p.detailImgs] : [];
+      renderAdminDetailThumbs();
+      updateLivePreview();
+
+      document.getElementById('viewAdmin').scrollIntoView({ behavior: 'smooth', block: 'start' });
+      showToast(`'${p.title}' 항목을 편집 모드로 불러왔습니다.`);
+    }
+
+    async function toggleProjectVisibility(id) {
+      if (!isAdminAuthenticated) return;
+      const p = projects.find(item => item.id === id);
+      if (!p) return;
+
+      const nextVaultState = !p.vault;
+      if (supabaseClient) {
+        const { error } = await supabaseClient
+          .from('projects')
+          .update({ vault: nextVaultState })
+          .eq('id', id);
+        if (error) {
+          alert("상태 변경 오류: " + error.message);
+          return;
+        }
+        await loadAllDataFromCloud();
+      } else {
+        p.vault = nextVaultState;
+        saveLocalFallback();
+        renderAdminList();
+        renderShowcase();
+      }
+      showToast(nextVaultState
+        ? "🔒 비공개(PRIVATE) 상태로 전환되었습니다."
+        : "🌐 공개(PUBLIC) 상태로 전환되어 방문자에게 노출됩니다.");
+    }
+
+    function resetAdminForm() {
+      currentEditingId = null;
+      uploadedHeroData = '';
+      uploadedDetailList = [];
+      document.getElementById('previewHeroImg').classList.add('hidden');
+      document.getElementById('placeholderHero').classList.remove('hidden');
+      renderAdminDetailThumbs();
+      document.getElementById('rawJsonInput').value = '';
+      const hintEl = document.getElementById('parseResultHint');
+      if (hintEl) {
+        hintEl.textContent = "지원 형식: 완전한 JSON, 중괄호가 잘린 JSON 일부, 번호/제목이 있는 일반 텍스트";
+        hintEl.className = "text-[11px] text-slate-500";
+      }
+      ['fTitle', 'fTitleEn', 'fClient', 'fClientUrl', 'fDevCost', 'fSummary', 'fBackground', 'fConceptCmf', 'fErgonomics', 'fSustainability',
+       'fSummaryEn', 'fBackgroundEn', 'fConceptCmfEn', 'fErgonomicsEn', 'fSustainabilityEn'].forEach(id => {
+        document.getElementById(id).value = '';
+      });
+      document.getElementById('editingProjectId').textContent = "NEW-ID";
+      document.getElementById('editingModeBadge').classList.add('hidden');
+      document.getElementById('btnCancelEdit').classList.add('hidden');
+      document.getElementById('btnPublishVault').textContent = "🔒 비공개(Vault) 저장";
+      document.getElementById('btnPublishPublic').textContent = "🚀 쇼케이스 공개 발행";
+      updateLivePreview();
+    }
+
+    function renderAdminList() {
+      const isDark = currentTheme === 'dark';
+      const box = document.getElementById('adminProjectList');
+      const ordered = getSortedProjectsList(projects);
+      box.innerHTML = ordered.map((p, index) => `
+        <div class="flex flex-wrap items-center justify-between gap-2 ${isDark ? 'bg-slate-950 border-slate-800' : 'bg-white border-slate-200'} border rounded-xl p-3">
+          <div class="flex items-center gap-3 min-w-0 flex-1">
+            <span class="text-[11px] mono font-bold text-slate-400 w-5 text-center shrink-0">${index + 1}</span>
+            <img src="${p.heroImg}" class="w-10 h-10 rounded-lg object-cover bg-slate-100 shrink-0" />
+            <div class="min-w-0">
+              <div class="flex items-center gap-1.5">
+                <span class="text-[10px] mono font-bold text-blue-600">${p.id}</span>
+                <span class="text-[10px] text-slate-400">· ${p.client || ''}</span>
+                ${p.vault ? '<span class="text-[9px] px-1.5 py-0.2 rounded bg-amber-500 text-white font-bold">PRIVATE</span>' : '<span class="text-[9px] px-1.5 py-0.2 rounded bg-emerald-500/20 text-emerald-600 font-bold">PUBLIC</span>'}
+              </div>
+              <div class="text-xs font-bold ${isDark ? 'text-white' : 'text-slate-900'} truncate">${p.title}</div>
+            </div>
+          </div>
+          <div class="flex items-center gap-1.5 shrink-0">
+            <button type="button" onclick="toggleProjectVisibility('${p.id}')" class="px-2.5 py-1 rounded-lg ${p.vault ? 'bg-emerald-500/15 hover:bg-emerald-500/25 text-emerald-600' : 'bg-amber-500/15 hover:bg-amber-500/25 text-amber-600'} text-[11px] font-semibold transition">
+              ${p.vault ? '공개 전환' : '비공개 전환'}
+            </button>
+            <button type="button" onclick="editProject('${p.id}')" class="px-2.5 py-1 rounded-lg bg-blue-600/15 hover:bg-blue-600/25 text-blue-600 text-[11px] font-semibold transition">
+              편집
+            </button>
+            <button type="button" onclick="deleteProject('${p.id}')" class="px-2.5 py-1 rounded-lg bg-rose-500/10 hover:bg-rose-500/20 text-rose-500 text-[11px] font-semibold transition">
+              삭제
+            </button>
+          </div>
+        </div>
+      `).join('');
+    }
+
+    async function deleteProject(id) {
+      if (!isAdminAuthenticated) return;
+      if (!confirm("이 프로젝트를 쇼케이스에서 삭제하시겠습니까?")) return;
+
+      if (supabaseClient) {
+        const { error } = await supabaseClient.from('projects').delete().eq('id', id);
+        if (error) {
+          alert("삭제 실패: " + error.message);
+          return;
+        }
+        await loadAllDataFromCloud();
+      } else {
+        projects = projects.filter(p => p.id !== id);
+        saveLocalFallback();
+        renderAdminList();
+      }
+      showToast("삭제되었습니다.");
+    }
+
+    // ==================== 초기화 ====================
+    (async function boot() {
+      initSupabase();
+      renderBrandLogo();
+      loadFooterData();
+      syncSortSelectUI();
+      applyTheme(currentTheme);
+      applyLanguage(currentLang);
+
+      const params = new URLSearchParams(window.location.search);
+      if (params.get('admin') === '1') {
+        openAdminEntry();
+      }
+
+      if (supabaseClient) {
+        const { data: { session } } = await supabaseClient.auth.getSession();
+        if (session) {
+          isAdminAuthenticated = true;
+          enableAdminUI();
+        }
+      }
+
+      await loadAllDataFromCloud();
+    })();
+  </script>
+</body>
+</html>
